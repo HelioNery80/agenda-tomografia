@@ -100,7 +100,6 @@
         campo('Senha', 'lgSenha', 'password', 'autocomplete="current-password"');
       $('lgBtn').textContent = 'Entrar';
       $('lgBtn').hidden = false;
-      if (App.plataformaDono) { alt.hidden = false; alt.textContent = 'Sou o dono da agenda: criar um administrador'; }
       setTimeout(() => $('lgUser')?.focus(), 50);
     } else if (m === 'setup') {
       $('lgTitulo').textContent = 'Criar administrador';

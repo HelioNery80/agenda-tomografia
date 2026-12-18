@@ -3,7 +3,7 @@
   const PAD = n => String(n).padStart(2, '0');
   const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-  const CABECALHO = ['Horário', 'Paciente', 'Exame', 'Médico solicitante', 'Médico executor', 'Telefone', 'Observações'];
+  const CABECALHO = ['Horário', 'Paciente', 'Exame', 'Médico solicitante', 'Médico executor', 'Situação', 'Telefone', 'Observações'];
 
   const fmtBR = d => PAD(d.getDate()) + '/' + PAD(d.getMonth() + 1) + '/' + d.getFullYear();
   const addDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -33,14 +33,14 @@
 
   // Monta as linhas da tabela de um dia. agendados: slots com status 'booked' do dia.
   function montarLinhas(dt, agendados, livres) {
-    const linhaAg = s => [s.time || '', s.paciente || '', s.exame || '', s.solicitante || '', s.executor || '', s.telefone || '', s.obs || ''];
+    const linhaAg = s => [s.time || '', s.paciente || '', s.exame || '', s.solicitante || '', s.executor || '', ({ a_confirmar: 'A confirmar', confirmado: 'Confirmado', compareceu: 'Compareceu', faltou: 'Faltou' })[s.situacao] || 'A confirmar', s.telefone || '', s.obs || ''];
     const ds = dt instanceof Date ? App.util.ymd(dt) : dt;
     const motivo = t => App.isBloqueado(ds, t) || null;
     const motivosDia = App.horarios.map(t => motivo(t));
     const diaBloqueado = motivosDia.length > 0 && motivosDia.every(m => !!m);
 
     if (diaBloqueado) {
-      const linhas = [[{ content: 'Dia bloqueado: ' + motivosDia[0], colSpan: 7, styles: { fontStyle: 'bold' } }]];
+      const linhas = [[{ content: 'Dia bloqueado: ' + motivosDia[0], colSpan: 8, styles: { fontStyle: 'bold' } }]];
       agendados.slice().sort(porHorario).forEach(s => linhas.push(linhaAg(s)));
       return linhas;
     }
@@ -56,14 +56,14 @@
       : Object.keys(porHora).sort();
 
     if (!horas.length) {
-      return [[{ content: 'Nenhum agendamento', colSpan: 7, styles: { halign: 'center', fontStyle: 'italic' } }]];
+      return [[{ content: 'Nenhum agendamento', colSpan: 8, styles: { halign: 'center', fontStyle: 'italic' } }]];
     }
 
     const linhas = [];
     let almocoMarcado = false;
     horas.forEach(t => {
       if (livres && !almocoMarcado && t >= '14:00') {
-        linhas.push([{ content: 'Almoço', colSpan: 7, styles: { halign: 'center', fontStyle: 'italic' } }]);
+        linhas.push([{ content: 'Almoço', colSpan: 8, styles: { halign: 'center', fontStyle: 'italic' } }]);
         almocoMarcado = true;
       }
       const ags = porHora[t];
@@ -72,8 +72,8 @@
       } else if (livres) {
         const m = motivo(t);
         linhas.push(m
-          ? [t, { content: 'Bloqueado: ' + m, colSpan: 6 }]
-          : [t, '—', '—', '—', '—', '—', '—']);
+          ? [t, { content: 'Bloqueado: ' + m, colSpan: 7 }]
+          : [t, '—', '—', '—', '—', '—', '—', '—']);
       }
     });
     return linhas;
@@ -161,7 +161,7 @@
           margin: { left: 14, right: 14 },
           styles: { font: 'helvetica', fontSize: 9, cellPadding: 1.5 },
           headStyles: { fillColor: [0, 128, 128] },
-          columnStyles: { 0: { cellWidth: 18 }, 1: { cellWidth: 46 }, 2: { cellWidth: 34 }, 3: { cellWidth: 48 }, 4: { cellWidth: 48 }, 5: { cellWidth: 28 } }
+          columnStyles: { 0: { cellWidth: 16 }, 1: { cellWidth: 42 }, 2: { cellWidth: 30 }, 3: { cellWidth: 42 }, 4: { cellWidth: 42 }, 5: { cellWidth: 24 }, 6: { cellWidth: 26 } }
         });
         y = doc.lastAutoTable.finalY + 10;
         if (y > 260) { doc.addPage(); y = 15; }

@@ -11,13 +11,14 @@ agenda-tc/
 ├── js/impressao.js   Gera PDF da agenda do dia, semana ou mês e oferece para baixar/imprimir
 ├── logo-cor.png      Logo colorido pequeno usado no PDF
 ├── logo-branco.svg   Logo Alpha Ribimagem (opção 01, versão branca) usado no cabeçalho
-├── js/admin.js       Painel do administrador (dono/Editores): bloqueios de dia/horário, lista e cancelamento
+├── js/admin.js       Painel do administrador (dono/Editores): bloqueios, lista e cancelamento, relatórios (por usuário, situação, cancelamentos; PDF)
 └── logos/            Propostas 01–06 e arquivos finais da opção 01 escolhida (alpha-ribimagem*.svg/png, texto em vetor)
 ```
 
 ## Dados (db)
 - `slots/{AAAA-MM-DD_HHMM}`: `{date, time, status:'hold'|'booked', holdBy, holdUntil, operador, operadorLogin, paciente, exame, solicitante, executor, telefone, obs, criadoEm, anexos:[{id,nome,tipo,tam}]}`
 - `usuarios/{login}`: `{login, nome, papel:'admin'|'recepcao'|'medico'|'tecnico'|'consulta', crm, ativo, salt, hash, iter, ver}` — só dono/Editor da plataforma grava
+- `cancelamentos/{chave_horario}_{ms}`: cópia do agendamento cancelado + `canceladoPor`, `canceladoEm` (para relatórios)
 - `bloqueios/{AAAA-MM-DD}` (dia inteiro) ou `bloqueios/{AAAA-MM-DD_HHMM}` (um horário): `{date, time|null, motivo, por}` — só admin escreve
 
 ## Horários

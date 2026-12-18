@@ -8,8 +8,27 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e7eef0);--mut:light-dark(#5d6670,#93a3a8);--line:light-dark(#e2e6ea,#22302f);--teal:light-dark(#0b5d63,#4fb6bd);--free:light-dark(#eaf5f5,#12282a);--busy:light-dark(#0b5d63,#1d6c72);--hold:light-dark(#fff1d6,#3a2d10);--holdk:light-dark(#8a5a00,#f3c66b);--past:light-dark(#f4f5f6,#141b1d)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#fff;--ink:#14161a;--mut:#5d6670;--line:#e2e6ea;--teal:#0b5d63;--free:#eaf5f5;--busy:#d3eaec;--hold:#fff1d6;--holdk:#8a5a00;--past:#f2f4f5;--free:#eef7f7;--hold:#fff1d6;--holdk:#7a5200}
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:light!important}
+html,body{background:#fff!important}
+html.escuro{color-scheme:dark!important;--bg:#0d1416;--ink:#e7eef0;--mut:#9fb0b4;--line:#263538;--teal:#4fb6bd;--free:#12282a;--busy:#1d4a4f;--hold:#3a2d10;--holdk:#f3c66b;--past:#151c1e}
+html.escuro,html.escuro body{background:#0d1416!important}
+html.escuro header{background:#0b1f24;color:#e8f3f4;border-bottom-color:#1e3a40;color-scheme:dark}
+html.escuro header p,html.escuro .sessao small{color:#a9c9cc}
+html.escuro .sessao{color:#e8f3f4}
+html.escuro .marca>div{border-left-color:#2b4a50}
+html.escuro .bar button,html.escuro header .btn{background:#12282c;border-color:#2b4a50;color:#e8f3f4}
+html.escuro .bar button:hover,html.escuro header .btn:hover{background:#1a363b;border-color:#4fb6bd}
+html.escuro .bar .vis{border-color:#2b4a50}
+html.escuro .bar .vis button[aria-pressed="true"]{background:#4fb6bd;color:#04181c}
+html.escuro .c.b{box-shadow:inset 0 0 0 1px #2f6d73}
+html.escuro .c.b.faltou{background:#4a2321;box-shadow:inset 0 0 0 1px #7a3a35}
+html.escuro .c.b.compareceu{background:#1d3d2b;box-shadow:inset 0 0 0 1px #2f6b48}
+html.escuro .c.p,html.escuro .c.bl{color:#b8c2c6}
+html.escuro .dh{background:#0b5d63}
+html.escuro .acoes .pri,html.escuro .btn.pri{background:#4fb6bd;border-color:#4fb6bd;color:#04181c}
+html.escuro .sit button:not([aria-pressed="true"]){color:#e7eef0}
+html.escuro .acoes .del,html.escuro .btn.del{color:#ff9b8f;border-color:#ff9b8f66}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -17,18 +36,20 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-header{background:var(--teal);color:#fff;padding:20px 16px 18px}
+header{background:#f3f8f9;color:#0b3a42;padding:20px 16px 18px;border-bottom:1px solid #d6e4e6;color-scheme:light}
 .wrap{max-width:1240px;margin:0 auto}
 header h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:700}
-header p{margin:6px 0 0;opacity:.9}
-.marca{display:flex;align-items:center;gap:22px}.marca .logo{height:120px;width:auto;flex:none}.marca>div{padding-left:22px;border-left:1px solid #ffffff40}
+header p{margin:6px 0 0;color:#4d6a6e}
+header{position:relative}.credito{position:absolute;top:6px;right:12px;margin:0;font-size:11px;line-height:1.2;color:#4d6a6e;letter-spacing:.02em}
+html.escuro .credito{color:#a9c9cc}
+.marca{display:flex;align-items:center;gap:22px}.marca .logo{height:120px;width:auto;flex:none}.marca>div{padding-left:22px;border-left:1px solid #c9dadd}
 @media(max-width:600px){.marca{gap:14px}.marca .logo{height:84px}.marca>div{padding-left:14px}}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
-.bar button{min-height:44px;padding:0 14px;border:1px solid #ffffff66;background:#ffffff1a;color:#fff;border-radius:8px;font-weight:600}
-.bar button:hover{background:#ffffff33}
-.bar .vis{display:inline-flex;border:1px solid #ffffff66;border-radius:8px;overflow:hidden}
+.bar button,header .btn{min-height:44px;padding:0 14px;border:1px solid #c9dadd;background:#fff;color:#0b3a42;border-radius:8px;font-weight:600}
+.bar button:hover,header .btn:hover{background:#e7f1f2;border-color:#9fc0c4}
+.bar .vis{display:inline-flex;border:1px solid #c9dadd;border-radius:8px;overflow:hidden}
 .bar .vis button{border:0;border-radius:0;min-height:44px}
-.bar .vis button[aria-pressed="true"]{background:#fff;color:var(--teal)}
+.bar .vis button[aria-pressed="true"]{background:#0b5d63;color:#fff}
 #titulo{font-weight:600;font-size:17px;margin-inline:4px}
 .op[hidden]{display:none}
 .op{margin-inline-start:auto;display:flex;align-items:center;gap:8px}
@@ -52,16 +73,27 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 .almoco{grid-column:1/-1;text-align:center;font-size:13px;color:var(--mut);padding:6px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
 
 /* Células de horário */
-.c{min-height:48px;border:0;border-radius:6px;background:var(--free);color:var(--teal);text-align:left;padding:6px 8px;font-size:13px;line-height:1.25;overflow:hidden}
+.c{min-height:48px;border:0;border-radius:6px;background:var(--free);color:var(--ink);text-align:left;padding:6px 8px;font-size:13px;line-height:1.25;overflow:hidden}
 .c:hover:not(:disabled){outline:2px solid var(--teal)}
 .c .t{display:block;font-weight:600}
 .c .s{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.c.b{background:var(--busy);color:#fff}
-.c.h{background:var(--hold);color:var(--holdk)}
-.c.m{background:var(--hold);color:var(--holdk);outline:2px dashed var(--holdk)}
-.c.p{background:var(--past);color:var(--mut);cursor:default}
-.c.p.b{background:var(--past);color:var(--mut)}
-.c.bl{background:repeating-linear-gradient(135deg,var(--past) 0 6px,var(--line) 6px 12px);color:var(--mut);cursor:not-allowed}
+.c.b{background:var(--busy);color:var(--ink);box-shadow:inset 0 0 0 1px #9cc9cd}
+.c.b .s{font-weight:600}
+.c .t{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.st{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;line-height:1.5;white-space:nowrap}
+.st-a_confirmar{background:#fff1d6;color:#7a5200}.st-confirmado{background:#dbeafe;color:#1e3a8a}.st-compareceu{background:#d9f5e3;color:#14532d}.st-faltou{background:#fde2e1;color:#8f1d16}
+.c.b.faltou{background:#fbe3e1;box-shadow:inset 0 0 0 1px #e8a39d}.c.b.compareceu{background:#dcf3e5;box-shadow:inset 0 0 0 1px #9fd3b2}
+.sit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sit b{width:100%;font-size:14px}
+@media(max-width:600px){.grade .st{font-size:0;padding:0;width:9px;height:9px}}
+.sit button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:transparent;font-weight:600}
+.sit button[aria-pressed="true"]{border-color:transparent}
+.sit button.st-a_confirmar[aria-pressed="true"]{background:#fff1d6;color:#7a5200}.sit button.st-confirmado[aria-pressed="true"]{background:#1e3a8a;color:#fff}.sit button.st-compareceu[aria-pressed="true"]{background:#1f6b45;color:#fff}.sit button.st-faltou[aria-pressed="true"]{background:#8f1d16;color:#fff}
+.c.h{background:var(--hold);color:var(--ink)}
+.c.m{background:var(--hold);color:var(--ink);outline:2px dashed var(--holdk)}
+.c.p{background:var(--past);color:#3d434a;cursor:default}
+.c.p.b{background:var(--past);color:var(--ink)}
+.c.bl{background:repeating-linear-gradient(135deg,var(--past) 0 6px,var(--line) 6px 12px);color:#3d434a;cursor:not-allowed}
 .c.w{opacity:.6}
 
 /* Dia */
@@ -146,8 +178,8 @@ body.travado>header,body.travado>main{visibility:hidden}
 .lg-btn:hover{filter:brightness(1.1)}.lg-btn:disabled{opacity:.6;cursor:wait}
 .lg-link{background:none;border:0;color:#e6cf9f;font:500 14px Montserrat,Inter,sans-serif;cursor:pointer;justify-self:center;min-height:44px;text-decoration:underline}
 .lg-rod{margin:4px 0 0;text-align:center;font-size:12px;color:#7fa3a6}
-.sessao{display:flex;align-items:center;gap:8px;margin-inline-start:auto;color:#fff;font-size:14px}
-.sessao b{font-weight:600}.sessao small{opacity:.8}
+.sessao{display:flex;align-items:center;gap:8px;margin-inline-start:auto;color:#0b3a42;font-size:14px}
+.sessao b{font-weight:600}.sessao small{color:#4d6a6e}
 .papel-tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:var(--free);color:var(--teal)}
 .utab{width:100%;border-collapse:collapse;font-size:14px}.utab th,.utab td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
 .unovo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -176,9 +208,10 @@ body.travado>header,body.travado>main{visibility:hidden}
 </div>
 
 <header>
+ <p class="credito">Criado por Hélio Nery</p>
  <div class="wrap">
   <div class="marca">
-   <img src="logo-branco.svg" alt="Alpha Ribimagem — Medicina Diagnóstica" class="logo">
+   <img src="logo-cor.svg" alt="Alpha Ribimagem — Medicina Diagnóstica" class="logo">
    <div>
     <h1>Agenda de tomografia</h1>
     <p>Dias úteis · 08:30–11:30 e 14:00–17:00 · de 15 em 15 minutos</p>
@@ -195,6 +228,7 @@ body.travado>header,body.travado>main{visibility:hidden}
    </div>
    <span id="titulo"></span>
    <button class="btn" id="btnImprimir">Imprimir / PDF</button>
+   <button class="btn" id="btnTema" type="button" aria-pressed="false">Tela escura</button>
    <span id="adminSlot"></span>
    <label class="op" id="opLabel" hidden>Seu nome <input id="operador" placeholder="Quem está agendando" autocomplete="name"></label>
    <span class="sessao" id="sessaoSlot"></span>
@@ -211,6 +245,7 @@ body.travado>header,body.travado>main{visibility:hidden}
   <span class="leg"><i style="background:var(--hold)"></i>Em reserva</span>
   <span class="leg"><i style="background:var(--busy)"></i>Agendado</span>
   <span class="leg"><i class="sw-bl"></i>Bloqueado</span>
+  <span class="leg"><span class="st st-a_confirmar">A confirmar</span><span class="st st-confirmado">Confirmado</span><span class="st st-compareceu">Compareceu</span><span class="st st-faltou">Faltou</span></span>
  </div>
  <div id="vista"></div>
 </main>
@@ -225,6 +260,9 @@ body.travado>header,body.travado>main{visibility:hidden}
     <select id="exame">
      <option>TC de crânio</option><option>TC de seios da face</option><option>TC de pescoço</option><option>TC de tórax</option><option>TC de abdome total</option><option>TC de pelve</option><option>TC de coluna cervical</option><option>TC de coluna torácica</option><option>TC de coluna lombar</option><option>Angio-TC</option><option>TC de membros</option><option>Outro</option>
     </select>
+   </label>
+   <label>Situação
+    <select id="situacao"><option value="a_confirmar">A confirmar</option><option value="confirmado">Confirmado</option></select>
    </label>
    <label>Médico solicitante <input id="solicitante" maxlength="120" autocomplete="off" placeholder="Nome e CRM de quem pediu o exame"></label>
    <label>Médico executor <input id="executor" list="listaMedicos" maxlength="120" autocomplete="off" placeholder="Médico que vai laudar ou acompanhar"></label>
@@ -243,7 +281,7 @@ body.travado>header,body.travado>main{visibility:hidden}
 
 <dialog id="dlgVer">
  <div class="dh"><h2 id="verPac"></h2><p id="verQuando"></p></div>
- <div class="db"><dl id="verDl"></dl><div id="anexosVer"></div><p class="err" id="erroVer"></p></div>
+ <div class="db"><div class="sit" id="sitVer"></div><dl id="verDl"></dl><div id="anexosVer"></div><p class="err" id="erroVer"></p></div>
  <div class="acoes">
   <button type="button" class="del" id="cancelar">Cancelar agendamento</button>
   <button type="button" class="pri" id="fechar">Fechar</button>

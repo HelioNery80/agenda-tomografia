@@ -68,6 +68,12 @@
 #admDlg .adm-sm{font-size:12px;padding:4px 8px}
 #admDlg .adm-txt{color:var(--ink);font-size:14px;line-height:1.5}
 #admDlg .adm-txt p{margin:0 0 10px}
+#admDlg .rel-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
+#admDlg .rel-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+#admDlg .rel-card b{font-size:26px;line-height:1.1;color:var(--ink)}
+#admDlg .rel-card span{font-size:12px;color:var(--mut)}
+#admDlg .rel-barra{height:8px;border-radius:4px;background:var(--teal);min-width:2px}
+#admDlg details{margin:10px 0}#admDlg summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
 `;
     document.head.append(st);
   }
@@ -255,7 +261,7 @@
     async function cancelarAgendamento(s, btn) {
       btn.disabled = true;
       try {
-        await App.db.collection('slots').doc(s.id).delete();
+        await App.cancelarAgendamento(s.id);
         estado.agendamentos = estado.agendamentos.filter((x) => x.id !== s.id);
         App.util.toast('Agendamento cancelado.');
         renderAg();
@@ -272,11 +278,131 @@
         el('p', { text: 'Para dar acesso a alguém, use o botão Compartilhar do claude.ai: Colaborador pode agendar; Editor também administra; Leitor só vê a agenda.' }),
         el('p', { text: 'Os dados de pacientes são visíveis para todos com acesso à agenda.' })));
 
+    // ===== Aba 4: Relatórios =====
+    const SITN = { a_confirmar: 'A confirmar', confirmado: 'Confirmado', compareceu: 'Compareceu', faltou: 'Faltou' };
+    const sitDe = (d) => (d && SITN[d.situacao]) ? d.situacao : 'a_confirmar';
+    const agora0 = new Date();
+    const inDe = el('input', { type: 'date', value: App.util.ymd(new Date(agora0.getFullYear(), agora0.getMonth(), 1)) });
+    const inAte = el('input', { type: 'date', value: App.util.ymd(new Date(agora0.getFullYear(), agora0.getMonth() + 1, 0)) });
+    const btnGerar = el('button', { class: 'btn pri', type: 'button', text: 'Gerar relatório' });
+    const btnPdfRel = el('button', { class: 'btn', type: 'button', text: 'Baixar PDF', disabled: 'disabled' });
+    const errR = el('p', { class: 'err' }); errR.hidden = true;
+    const corpoR = el('div');
+    let rel = null;
+    const pRel = el('div', { role: 'tabpanel' },
+      el('section', { class: 'adm-sec' },
+        el('h3', { text: 'Período (pela data do exame)' }),
+        el('div', { class: 'adm-grid' },
+          el('label', { class: 'adm-l' }, 'De', inDe),
+          el('label', { class: 'adm-l' }, 'Até', inAte),
+          btnGerar, btnPdfRel)),
+      errR, corpoR);
+
+    async function gerarRel() {
+      mostraMsg(errR, '');
+      const de = inDe.value, ate = inAte.value;
+      if (!de || !ate || de > ate) { mostraMsg(errR, 'Escolha um período válido.'); return; }
+      btnGerar.disabled = true; corpoR.textContent = 'Carregando…';
+      try {
+        const [qa, qc] = await Promise.all([
+          App.db.collection('slots').where('date', '>=', de).where('date', '<=', ate).get(),
+          App.db.collection('cancelamentos').where('date', '>=', de).where('date', '<=', ate).get()
+        ]);
+        const ags = qa.docs.map((d) => d.data()).filter((d) => d && d.status === 'booked');
+        const canc = qc.docs.map((d) => d.data()).filter(Boolean);
+        rel = { de, ate, ags, canc };
+        renderRel();
+        btnPdfRel.removeAttribute('disabled');
+      } catch (e) {
+        corpoR.textContent = '';
+        mostraMsg(errR, msgErro(e));
+      } finally { btnGerar.disabled = false; }
+    }
+
+    function calcRel() {
+      const { ags, canc } = rel;
+      const tot = { a_confirmar: 0, confirmado: 0, compareceu: 0, faltou: 0 };
+      const porU = new Map();
+      const u = (nome) => { const k = nome || 'Sem nome'; if (!porU.has(k)) porU.set(k, { nome: k, ag: 0, a_confirmar: 0, confirmado: 0, compareceu: 0, faltou: 0, canc: 0 }); return porU.get(k); };
+      for (const d of ags) { const st = sitDe(d); tot[st]++; const x = u(d.operador); x.ag++; x[st]++; }
+      for (const c of canc) { u(c.operador).ag++; u(c.canceladoPor).canc++; }
+      const usuarios = [...porU.values()].sort((a, b) => b.ag - a.ag || a.nome.localeCompare(b.nome, 'pt-BR'));
+      return { tot, usuarios, ativos: ags.length, canc: canc.length, feitos: ags.length + canc.length };
+    }
+
+    const ordem = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
+
+    function renderRel() {
+      const c = calcRel();
+      corpoR.textContent = '';
+      const card = (n, t) => el('div', { class: 'rel-card' }, el('b', { text: String(n) }), el('span', { text: t }));
+      const pct = (n) => c.ativos ? ` (${Math.round(n * 100 / c.ativos)}%)` : '';
+      corpoR.append(el('div', { class: 'rel-cards' },
+        card(c.feitos, 'agendamentos feitos'),
+        card(c.tot.a_confirmar, 'a confirmar' + pct(c.tot.a_confirmar)),
+        card(c.tot.confirmado, 'confirmados' + pct(c.tot.confirmado)),
+        card(c.tot.compareceu, 'compareceram' + pct(c.tot.compareceu)),
+        card(c.tot.faltou, 'faltaram' + pct(c.tot.faltou)),
+        card(c.canc, 'cancelados')));
+      corpoR.append(el('p', { class: 'adm-tot', text: `De ${brData(rel.de)} a ${brData(rel.ate)}. Percentuais sobre os ${c.ativos} agendamentos não cancelados. Cancelamentos passaram a ser registrados a partir de 18/12/2026.` }));
+
+      const max = Math.max(1, ...c.usuarios.map((x) => x.ag));
+      const tb = el('tbody');
+      for (const x of c.usuarios) tb.append(el('tr', null, td(x.nome),
+        el('td', null, el('div', { style: 'display:flex;align-items:center;gap:8px' }, el('b', { text: String(x.ag) }), el('div', { class: 'rel-barra', style: `width:${Math.round(x.ag * 90 / max)}px` }))),
+        td(x.a_confirmar), td(x.confirmado), td(x.compareceu), td(x.faltou), td(x.canc)));
+      corpoR.append(el('h3', { text: 'Agendamentos por usuário' }),
+        c.usuarios.length ? el('div', { class: 'adm-wrap' }, el('table', { class: 'adm-tbl' },
+          el('thead', null, el('tr', null, th('Usuário'), th('Agendou'), th('A confirmar'), th('Confirmados'), th('Compareceram'), th('Faltaram'), th('Cancelou'))), tb))
+          : el('p', { class: 'adm-vazio', text: 'Nenhum agendamento no período.' }));
+
+      const lista = (titulo, itens, cols) => {
+        const t = el('tbody');
+        for (const d of itens.slice().sort(ordem)) t.append(el('tr', null, ...cols.map((f) => td(f(d)))));
+        return el('details', null, el('summary', { text: `${titulo} (${itens.length})` }),
+          itens.length ? el('div', { class: 'adm-wrap' }, el('table', { class: 'adm-tbl' },
+            el('thead', null, el('tr', null, ...cols.map((f) => th(f.rot)))), t)) : el('p', { class: 'adm-vazio', text: 'Nenhum.' }));
+      };
+      const col = (rot, f) => Object.assign(f, { rot });
+      const base = [col('Data', (d) => brData(d.date)), col('Horário', (d) => d.time), col('Paciente', (d) => d.paciente), col('Exame', (d) => d.exame), col('Telefone', (d) => d.telefone || '—')];
+      corpoR.append(
+        lista('Pacientes a confirmar', rel.ags.filter((d) => sitDe(d) === 'a_confirmar'), base.concat([col('Agendado por', (d) => d.operador)])),
+        lista('Pacientes confirmados', rel.ags.filter((d) => sitDe(d) === 'confirmado'), base.concat([col('Confirmado por', (d) => d.situacaoPor || '—')])),
+        lista('Pacientes que cancelaram', rel.canc, base.concat([col('Agendado por', (d) => d.operador), col('Cancelado por', (d) => d.canceladoPor), col('Cancelado em', (d) => d.canceladoEm ? new Date(d.canceladoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')])));
+    }
+
+    async function pdfRel() {
+      if (!rel || !window.jspdf || !App.downloads) { mostraMsg(errR, 'Download indisponível nesta visualização.'); return; }
+      const c = calcRel();
+      const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Relatório da agenda de tomografia', 14, 18);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.text(`Período: ${brData(rel.de)} a ${brData(rel.ate)}`, 14, 25);
+      doc.autoTable({ startY: 31, head: [['Agendamentos feitos', 'A confirmar', 'Confirmados', 'Compareceram', 'Faltaram', 'Cancelados']],
+        body: [[c.feitos, c.tot.a_confirmar, c.tot.confirmado, c.tot.compareceu, c.tot.faltou, c.canc]], headStyles: { fillColor: [11, 93, 99] }, styles: { fontSize: 10 } });
+      doc.autoTable({ startY: doc.lastAutoTable.finalY + 8, head: [['Usuário', 'Agendou', 'A confirmar', 'Confirmados', 'Compareceram', 'Faltaram', 'Cancelou']],
+        body: c.usuarios.map((x) => [x.nome, x.ag, x.a_confirmar, x.confirmado, x.compareceu, x.faltou, x.canc]), headStyles: { fillColor: [11, 93, 99] }, styles: { fontSize: 9 } });
+      const sec = (t, itens, extra) => {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+        let y = doc.lastAutoTable.finalY + 10; if (y > 270) { doc.addPage(); y = 18; }
+        doc.text(`${t} (${itens.length})`, 14, y);
+        doc.autoTable({ startY: y + 3, head: [['Data', 'Horário', 'Paciente', 'Exame', 'Telefone', extra[0]]],
+          body: itens.slice().sort(ordem).map((d) => [brData(d.date), d.time, d.paciente, d.exame, d.telefone || '', extra[1](d)]),
+          headStyles: { fillColor: [11, 93, 99] }, styles: { fontSize: 8 } });
+      };
+      sec('Pacientes a confirmar', rel.ags.filter((d) => sitDe(d) === 'a_confirmar'), ['Agendado por', (d) => d.operador || '']);
+      sec('Pacientes confirmados', rel.ags.filter((d) => sitDe(d) === 'confirmado'), ['Confirmado por', (d) => d.situacaoPor || '']);
+      sec('Pacientes que cancelaram', rel.canc, ['Cancelado por', (d) => d.canceladoPor || '']);
+      try { await App.downloads.save({ filename: `relatorio-agenda-${rel.de}-a-${rel.ate}.pdf`, data: doc.output('blob') }); App.util.toast('PDF do relatório gerado.'); }
+      catch (e) { mostraMsg(errR, 'O download foi cancelado ou não pôde ser feito.'); }
+    }
+    btnGerar.addEventListener('click', gerarRel);
+    btnPdfRel.addEventListener('click', pdfRel);
+
     // ===== abas =====
-    const painel = { bloq: pBloq, ag: pAg, eq: pEq };
+    const painel = { bloq: pBloq, ag: pAg, rel: pRel, eq: pEq };
     const tabBtns = {};
     const tabBar = el('div', { class: 'adm-tabs', role: 'tablist' });
-    for (const [id, rotulo] of [['bloq', 'Bloqueios'], ['ag', 'Agendamentos'], ['eq', 'Equipe e acessos']]) {
+    for (const [id, rotulo] of [['bloq', 'Bloqueios'], ['ag', 'Agendamentos'], ['rel', 'Relatórios'], ['eq', 'Equipe e acessos']]) {
       tabBtns[id] = el('button', {
         class: 'adm-tab', type: 'button', role: 'tab', 'aria-selected': 'false', text: rotulo
       });
@@ -292,6 +418,7 @@
       }
       if (id === 'bloq') renderBloq();
       else if (id === 'ag') carregarAg();
+      else if (id === 'rel' && !rel) gerarRel();
     }
 
     const btnFechar = el('button', { class: 'btn', type: 'button', text: 'Fechar' });
@@ -299,7 +426,7 @@
 
     dlg.append(
       el('div', { class: 'dh' }, el('h2', { id: 'admTitulo', text: 'Administração da agenda' })),
-      el('div', { class: 'db' }, tabBar, pBloq, pAg, pEq),
+      el('div', { class: 'db' }, tabBar, pBloq, pAg, pRel, pEq),
       el('div', { class: 'acoes' }, btnFechar));
     document.body.append(dlg);
 

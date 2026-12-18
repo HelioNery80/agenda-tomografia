@@ -67,6 +67,10 @@ window.App = {
     return new Date(x.getFullYear(), x.getMonth(), x.getDate(), hh, mm) < agora;
   };
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const SIT = { a_confirmar: 'A confirmar', confirmado: 'Confirmado', compareceu: 'Compareceu', faltou: 'Faltou' };
+  const sitDe = d => (d && SIT[d.situacao]) ? d.situacao : 'a_confirmar';
+  App.SITUACOES = SIT;
+  App.util && (App.util.sitDe = sitDe);
 
   function estado(d) {
     if (!d) return 'livre';
@@ -154,27 +158,30 @@ window.App = {
 
   function celula(d, h, agora) {
     const k = chave(d, h), doc = App.slots.get(k), st = estado(doc), bloq = App.isBloqueado(d, h);
-    let tipo = 'livre', cls = 'c', lin = 'Livre', lab = 'livre';
+    let tipo = 'livre', cls = 'c', lin = 'Livre', lab = 'livre', selo = '';
     if (st === 'ag') {
       tipo = 'ag'; cls += ' b';
+      const st0 = sitDe(doc);
+      if (st0 === 'faltou' || st0 === 'compareceu') cls += ' ' + st0;
       lin = esc(doc.paciente) + ' · ' + esc(doc.exame);
-      lab = 'agendado: ' + esc(doc.paciente);
+      lab = 'agendado: ' + esc(doc.paciente) + ', ' + SIT[st0];
+      selo = `<span class="st st-${st0}">${SIT[st0]}</span>`;
     } else if (ehPassado(d, h, agora)) {
       tipo = 'p'; cls += ' p'; lin = '—'; lab = 'horário passado';
     } else if (bloq) {
       tipo = 'bl'; cls += ' bl'; lin = esc(bloq); lab = 'bloqueado: ' + esc(bloq);
     } else if (st === 'res') {
       tipo = 'res'; cls += ' h';
-      lin = 'Em reserva por ' + esc(doc.operador);
-      lab = 'em reserva';
+      lin = 'Agendando: ' + esc(doc.operador || 'outra pessoa');
+      lab = 'sendo agendado agora por ' + esc(doc.operador || 'outra pessoa');
     } else if (st === 'meu') {
       tipo = 'meu'; cls += ' m';
       lin = 'Você está reservando';
       lab = 'reservado por você';
     }
     if (trabalhando.has(k)) cls += ' w';
-    const dis = tipo === 'p' || tipo === 'bl' || tipo === 'res';
-    return `<button class="${cls}" data-k="${k}" data-d="${d}" data-h="${h}" aria-label="${quandoTxt(d, h)}, ${lab}"${dis ? ' disabled' : ''}><span class="t">${h}</span><span class="s">${lin}</span></button>`;
+    const dis = tipo === 'p' || tipo === 'bl';
+    return `<button class="${cls}" data-k="${k}" data-d="${d}" data-h="${h}" aria-label="${quandoTxt(d, h)}, ${lab}"${dis ? ' disabled' : ''}><span class="t">${h}${selo}</span><span class="s">${lin}</span></button>`;
   }
 
   // Visões
@@ -302,8 +309,15 @@ window.App = {
     return false;
   }
 
+  function avisoOcupado(cur) {
+    const quem = (cur && cur.operador) || 'Outra pessoa';
+    const falta = cur && cur.holdUntil ? Math.max(1, Math.ceil((cur.holdUntil - Date.now()) / 60000)) : 3;
+    return `${quem} está agendando este horário agora. Ele fica bloqueado por até ${falta} min; escolha outro horário.`;
+  }
+
   async function clicar(b) {
     const k = b.dataset.k, d = b.dataset.d, h = b.dataset.h, doc = App.slots.get(k), st = estado(doc);
+    if (st === 'res') { toast(avisoOcupado(doc)); return; }
     if (st === 'ag') { abrirVer(k, doc); return; }
     if (st === 'meu') { abrirNovo(k, d, h, doc.holdUntil); return; }
     if (!pode('agendar')) { toast('Seu usuário pode consultar a agenda, mas não agendar.'); return; }
@@ -314,9 +328,15 @@ window.App = {
     trabalhando.add(k); render();
     try {
       const ref = App.db.collection('slots').doc(k);
-      if (!await trava(ref)) { toast('Outra pessoa está pegando este horário agora.'); return; }
+      if (!await trava(ref)) {
+        let c0 = null;
+        try { const s0 = await ref.get(); c0 = s0.exists ? s0.data() : null; } catch (e) {}
+        toast(c0 && c0.operador ? avisoOcupado(c0) : 'Outra pessoa está pegando este horário agora.');
+        return;
+      }
       const s = await ref.get(), cur = s.exists ? s.data() : null, e = estado(cur);
-      if (e === 'ag' || e === 'res') { toast('Este horário acabou de ser pego por outra pessoa.'); return; }
+      if (e === 'res') { toast(avisoOcupado(cur)); return; }
+      if (e === 'ag') { toast('Este horário acabou de ser agendado por ' + (cur.operador || 'outra pessoa') + '.'); return; }
       if (App.isBloqueado(d, h)) { toast('Este horário acabou de ser bloqueado.'); return; }
       const ate = Date.now() + HOLD;
       await ref.set({ date: d, time: h, status: 'hold', holdBy: tab, holdUntil: ate, operador: operador() });
@@ -376,12 +396,13 @@ window.App = {
       const ref = App.db.collection('slots').doc(a.k);
       if (!await trava(ref)) { $('erroNovo').textContent = 'Horário ocupado no momento; tente de novo.'; return; }
       const s = await ref.get(), c = s.exists ? s.data() : null, e = estado(c);
-      if (e === 'ag' || e === 'res') { $('erroNovo').textContent = 'Que pena: outra pessoa pegou este horário. Escolha outro.'; return; }
+      if (e === 'res' || e === 'ag') { $('erroNovo').textContent = (c.operador || 'Outra pessoa') + ' pegou este horário primeiro. Escolha outro.'; return; }
       if (App.isBloqueado(a.d, a.h)) { $('erroNovo').textContent = 'Este horário foi bloqueado pela administração.'; return; }
       const doc = {
         date: a.d, time: a.h, status: 'booked', paciente: pac,
         exame: $('exame').value, telefone: $('telefone').value.trim(), obs: $('obs').value.trim(),
         solicitante: $('solicitante').value.trim(), executor: $('executor').value.trim(),
+        situacao: SIT[$('situacao').value] ? $('situacao').value : 'a_confirmar',
         operador: operador(), operadorLogin: (App.sessao && App.sessao.login) || '', criadoEm: Date.now()
       };
       for (const f of App.extraCampos) Object.assign(doc, f() || {});
@@ -416,6 +437,7 @@ window.App = {
       ['Agendado por', doc.operador || '—'],
       ['Em', doc.criadoEm ? new Date(doc.criadoEm).toLocaleString('pt-BR') : '—']
     ];
+    desenharSituacao(k, doc);
     $('verDl').innerHTML = linhas.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
     $('erroVer').textContent = '';
     const c = $('cancelar');
@@ -426,6 +448,49 @@ window.App = {
     if (!$('dlgVer').open) $('dlgVer').showModal();
     App.emit('details-open', { container: $('anexosVer'), key: k, doc });
   }
+
+  function desenharSituacao(k, doc) {
+    const atualS = sitDe(doc), pd = pode('agendar');
+    const quem = doc.situacaoPor ? ` (por ${esc(doc.situacaoPor)}${doc.situacaoEm ? ', ' + new Date(doc.situacaoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''})` : '';
+    $('sitVer').innerHTML = `<b>Situação${quem}</b>` + Object.entries(SIT).map(([v, t]) =>
+      `<button type="button" class="st-${v}" data-sit="${v}" aria-pressed="${v === atualS}"${pd ? '' : ' disabled'}>${t}</button>`).join('');
+  }
+
+  $('sitVer').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-sit]');
+    if (!b || !verK || !pode('agendar') || b.getAttribute('aria-pressed') === 'true') return;
+    const v = b.dataset.sit, ref = App.db.collection('slots').doc(verK);
+    $('erroVer').textContent = '';
+    for (const x of $('sitVer').querySelectorAll('button')) x.disabled = true;
+    try {
+      const s = await ref.get();
+      if (!s.exists || s.data().status !== 'booked') { $('erroVer').textContent = 'Este agendamento não existe mais.'; return; }
+      await ref.update({ situacao: v, situacaoEm: Date.now(), situacaoPor: operador() });
+      const novo = Object.assign({}, s.data(), { situacao: v, situacaoEm: Date.now(), situacaoPor: operador() });
+      desenharSituacao(verK, novo);
+      toast('Situação: ' + SIT[v]);
+    } catch (err) {
+      $('erroVer').textContent = 'Não foi possível mudar a situação.';
+      desenharSituacao(verK, App.slots.get(verK) || {});
+    }
+  });
+
+  // Cancela um agendamento guardando um registro em "cancelamentos" (para os relatórios)
+  App.cancelarAgendamento = async key => {
+    const ref = App.db.collection('slots').doc(key);
+    const s = await ref.get();
+    const d = s.exists ? s.data() : null;
+    if (d && d.status === 'booked') {
+      const sess = App.sessao || {};
+      await App.db.collection('cancelamentos').doc(key + '_' + Date.now()).set({
+        date: d.date, time: d.time, paciente: d.paciente || '', exame: d.exame || '', telefone: d.telefone || '',
+        solicitante: d.solicitante || '', executor: d.executor || '', situacao: sitDe(d),
+        operador: d.operador || '', operadorLogin: d.operadorLogin || '', criadoEm: d.criadoEm || null,
+        canceladoPor: operador(), canceladoLogin: sess.login || '', canceladoEm: Date.now()
+      });
+    }
+    await ref.delete();
+  };
 
   App.abrirDetalhes = async key => {
     let doc = App.slots.get(key);
@@ -447,7 +512,7 @@ window.App = {
     if (!b.dataset.c) { b.dataset.c = '1'; b.textContent = 'Toque de novo para cancelar'; return; }
     b.disabled = true;
     try {
-      await App.db.collection('slots').doc(verK).delete();
+      await App.cancelarAgendamento(verK);
       $('dlgVer').close();
       toast('Agendamento cancelado; o horário voltou a ficar livre.');
     } catch (e) {
@@ -531,6 +596,24 @@ window.App = {
     pronto = true;
     App.emit('ready', App);
   }
+
+  // Tema claro/escuro (preferência de cada pessoa, neste navegador)
+  function aplicarTema(t) {
+    const esc_ = t === 'escuro';
+    document.documentElement.classList.toggle('escuro', esc_);
+    const b = $('btnTema');
+    if (b) { b.textContent = esc_ ? 'Tela clara' : 'Tela escura'; b.setAttribute('aria-pressed', String(esc_)); }
+    const lg = document.querySelector('.marca .logo');
+    if (lg) lg.src = esc_ ? 'logo-branco.svg' : 'logo-cor.svg';
+  }
+  let tema = 'claro';
+  try { tema = localStorage.getItem('agTC.tema') === 'escuro' ? 'escuro' : 'claro'; } catch (e) {}
+  aplicarTema(tema);
+  $('btnTema').addEventListener('click', () => {
+    tema = tema === 'escuro' ? 'claro' : 'escuro';
+    try { localStorage.setItem('agTC.tema', tema); } catch (e) {}
+    aplicarTema(tema);
+  });
 
   App.util.toast = toast;
   render();
