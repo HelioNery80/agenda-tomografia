@@ -10,7 +10,20 @@ Agenda compartilhada para marcar exames de tomografia computadorizada em dias ú
 - **PDF** da agenda do dia, da semana ou do mês, com o logo.
 
 ## Onde roda
-É um artefato do claude.ai: usa as capacidades `db`, `assets`, `user` e `downloads` da plataforma para banco compartilhado, anexos e downloads. Aberto fora do claude.ai (por exemplo, no GitHub Pages), a página carrega mas não conecta ao banco. Este repositório guarda o código-fonte.
+O mesmo código funciona de dois jeitos:
+
+1. **claude.ai (artefato):** usa o banco, os anexos e os downloads da plataforma. Não precisa de `config.js`.
+2. **GitHub Pages + Supabase:** quando `config.js` tem a URL e a chave pública do Supabase, a agenda usa o Supabase (banco, login e anexos) por meio de `js/supabase-adapter.js` e `js/auth-supabase.js`.
+
+### Configurar a versão do GitHub Pages
+1. Crie um projeto no [Supabase](https://supabase.com) (região South America – São Paulo).
+2. Em **SQL Editor**, rode o arquivo [`supabase/schema.sql`](supabase/schema.sql) inteiro.
+3. Em **Authentication → Sign In / Providers → Email**, desligue **Confirm email**.
+4. Em **Project Settings → API**, copie a **Project URL** e a chave **anon public** para `config.js`.
+5. No GitHub: **Settings → Pages → Branch `main` / root**.
+6. Abra o site: no primeiro acesso aparece **Criar administrador**. Faça isso logo, porque a primeira conta criada vira a administradora.
+
+Segurança: o banco (RLS) só libera dados para usuários com perfil ativo; os anexos ficam num bucket privado com links temporários.
 
 ## Estrutura
 Veja [PROJECT_MAP.md](PROJECT_MAP.md).

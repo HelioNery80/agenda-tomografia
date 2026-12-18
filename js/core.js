@@ -564,6 +564,10 @@ window.App = {
   async function iniciar() {
     if (document.readyState === 'loading') await new Promise(r => addEventListener('DOMContentLoaded', r, { once: true }));
     aviso('Conectando à agenda…');
+    if (window.AGENDA_SUPABASE && window.AgendaSupabase) {
+      try { await window.AgendaSupabase.instalar(window.AGENDA_SUPABASE); }
+      catch (e) { document.body.classList.remove('travado'); aviso('Não foi possível conectar ao banco da agenda: ' + ((e && e.message) || e)); return; }
+    }
     const t = setTimeout(() => aviso('A agenda compartilhada não respondeu. Abra pela página do artefato, conectado à sua conta.'), 15000);
     const use = async n => {
       try { return window.claude && window.claude.use ? await window.claude.use(n) : null; } catch (e) { return null; }

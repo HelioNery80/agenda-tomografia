@@ -47,12 +47,22 @@
     const li = document.createElement('li');
     const link = document.createElement('a');
     link.href = href;
+    // Fora do claude.ai (Supabase), o endereço do arquivo é um link assinado e temporário
+    if (App.urlAnexo) {
+      link.removeAttribute('href');
+      App.urlAnexo(a.id).then(u => {
+        if (!u || !/^https:\/\//.test(u)) return;
+        link.href = u;
+        const im = link.querySelector('img');
+        if (im) im.src = u;
+      }).catch(() => {});
+    }
     link.target = '_blank';
     link.rel = 'noopener';
     const info = document.createElement('div');
     if (ehImagem(a.tipo)) {
       const img = document.createElement('img');
-      img.src = href;
+      if (!App.urlAnexo) img.src = href;
       img.alt = nome;
       link.appendChild(img);
       info.textContent = nome + (a.tam ? ' (' + tamanho(a.tam) + ')' : '');

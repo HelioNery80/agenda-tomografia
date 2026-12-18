@@ -1,6 +1,6 @@
 // Login da agenda, papéis (permissões) e cadastro de usuários.
 // Os usuários ficam na coleção "usuarios" do banco do artefato, com a senha guardada só como hash PBKDF2.
-{
+if (!window.AGENDA_SUPABASE) {
   const App = window.App;
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
