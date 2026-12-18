@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agenda de tomografia</title>
+<meta name="claude:search" content="Agenda compartilhada para marcar exames de tomografia computadorizada em dias úteis, de 15 em 15 minutos. Visões de dia, semana e mês; anexos de pedidos médicos, PDF da agenda para imprimir e administração com bloqueios de dias e horários. Várias pessoas abrem a mesma agenda; ao clicar num horário livre ele fica reservado na hora e some para os outros.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e7eef0);--mut:light-dark(#5d6670,#93a3a8);--line:light-dark(#e2e6ea,#22302f);--teal:light-dark(#0b5d63,#4fb6bd);--free:light-dark(#eaf5f5,#12282a);--busy:light-dark(#0b5d63,#1d6c72);--hold:light-dark(#fff1d6,#3a2d10);--holdk:light-dark(#8a5a00,#f3c66b);--past:light-dark(#f4f5f6,#141b1d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--teal);color:#fff;padding:20px 16px 18px}
+.wrap{max-width:1240px;margin:0 auto}
+header h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:700}
+header p{margin:6px 0 0;opacity:.9}
+.marca{display:flex;align-items:center;gap:22px}.marca .logo{height:120px;width:auto;flex:none}.marca>div{padding-left:22px;border-left:1px solid #ffffff40}
+@media(max-width:600px){.marca{gap:14px}.marca .logo{height:84px}.marca>div{padding-left:14px}}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.bar button{min-height:44px;padding:0 14px;border:1px solid #ffffff66;background:#ffffff1a;color:#fff;border-radius:8px;font-weight:600}
+.bar button:hover{background:#ffffff33}
+.bar .vis{display:inline-flex;border:1px solid #ffffff66;border-radius:8px;overflow:hidden}
+.bar .vis button{border:0;border-radius:0;min-height:44px}
+.bar .vis button[aria-pressed="true"]{background:#fff;color:var(--teal)}
+#titulo{font-weight:600;font-size:17px;margin-inline:4px}
+.op[hidden]{display:none}
+.op{margin-inline-start:auto;display:flex;align-items:center;gap:8px}
+.op input{min-height:44px;width:200px;border-radius:8px;border:0;padding:0 12px;font-size:16px;background:#fff;color:#14161a}
+#adminSlot:empty{display:none}
+
+main{max-width:1240px;margin:0 auto;padding:16px}
+#aviso{display:none;padding:10px 14px;border-radius:8px;background:var(--hold);color:var(--holdk);margin-bottom:12px}
+.resumo{display:flex;flex-wrap:wrap;gap:8px 22px;margin:4px 0 14px;color:var(--mut);font-size:14px}
+.resumo b{color:var(--ink);font-size:18px}
+.leg{display:inline-flex;align-items:center;gap:6px}
+.leg i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.leg i.sw-bl{background:repeating-linear-gradient(135deg,var(--past) 0 3px,var(--line) 3px 6px)}
+
+/* Semana */
+.grade{display:grid;grid-template-columns:52px repeat(5,minmax(0,1fr));gap:4px}
+.dia{position:sticky;top:0;z-index:2;background:var(--bg);text-align:center;padding:6px 2px;font-weight:600;font-size:14px;border-bottom:2px solid var(--line)}
+.dia small{display:block;color:var(--mut);font-weight:500}
+.dia.hj{color:var(--teal);border-color:var(--teal)}
+.hr{font-size:13px;color:var(--mut);text-align:right;padding:10px 6px 0 0;font-variant-numeric:tabular-nums}
+.almoco{grid-column:1/-1;text-align:center;font-size:13px;color:var(--mut);padding:6px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
+
+/* Células de horário */
+.c{min-height:48px;border:0;border-radius:6px;background:var(--free);color:var(--teal);text-align:left;padding:6px 8px;font-size:13px;line-height:1.25;overflow:hidden}
+.c:hover:not(:disabled){outline:2px solid var(--teal)}
+.c .t{display:block;font-weight:600}
+.c .s{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c.b{background:var(--busy);color:#fff}
+.c.h{background:var(--hold);color:var(--holdk)}
+.c.m{background:var(--hold);color:var(--holdk);outline:2px dashed var(--holdk)}
+.c.p{background:var(--past);color:var(--mut);cursor:default}
+.c.p.b{background:var(--past);color:var(--mut)}
+.c.bl{background:repeating-linear-gradient(135deg,var(--past) 0 6px,var(--line) 6px 12px);color:var(--mut);cursor:not-allowed}
+.c.w{opacity:.6}
+
+/* Dia */
+.lista{display:grid;gap:4px}
+.lista .c{min-height:56px;display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:10px;font-size:15px}
+.lista .c .t{font-size:16px}
+.lista .c .s{white-space:normal;overflow-wrap:anywhere}
+
+/* Mês */
+.mgrade{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.mc{min-height:96px;border:0;border-radius:8px;background:var(--free);color:var(--ink);text-align:left;padding:8px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:13px;line-height:1.3}
+button.mc:hover{outline:2px solid var(--teal)}
+.mc.hj{box-shadow:inset 0 0 0 2px var(--teal)}
+.mc.hj .n{color:var(--teal)}
+.mc.bl{background:repeating-linear-gradient(135deg,var(--past) 0 6px,var(--line) 6px 12px)}
+.mc.fora{background:transparent;color:var(--mut);opacity:.4}
+.mc .n{font-weight:700;font-size:16px}
+.mc .mi{color:var(--mut)}
+.mc .mb{color:var(--holdk);overflow-wrap:anywhere}
+
+@media(max-width:600px){
+ .grade{grid-template-columns:40px repeat(5,minmax(0,1fr));gap:3px}
+ .c{padding:4px;font-size:13px}
+ .c .s{display:none}
+ .hr{font-size:13px;padding-right:2px}
+ .op{margin-inline-start:0}
+ .op input{width:100%}
+ .mgrade{gap:4px}
+ .mc{min-height:72px;padding:6px}
+ .mc .mi,.mc .mb{font-size:12px}
+}
+
+.mc.pas{background:var(--past,#f4f5f6);color:var(--mut)}
+</style>
+<style>
+dialog{border:0;border-radius:12px;padding:0;width:min(480px,calc(100vw - 24px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+.dh{background:var(--teal);color:#fff;padding:16px 20px}
+.dh h2{margin:0;font-size:22px;line-height:1.1}
+.dh p{margin:4px 0 0;opacity:.9;font-size:14px}
+.db{padding:16px 20px;display:grid;gap:12px}
+.db label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.db input,.db select,.db textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:400}
+.db textarea{min-height:70px;resize:vertical}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:0 20px 18px}
+.acoes button,.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:transparent;font-weight:600}
+.acoes .pri,.btn.pri{background:var(--teal);border-color:var(--teal);color:#fff}
+.acoes .del,.btn.del{color:#b42318;border-color:#b4231855}
+.btn:disabled,.acoes button:disabled{opacity:.6;cursor:default}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}
+dt{color:var(--mut)}dd{margin:0;overflow-wrap:anywhere}
+.cont{font-size:13px;color:var(--holdk);background:var(--hold);border-radius:6px;padding:6px 10px}
+.err{color:#b42318;font-size:14px;min-height:1em;margin:0}
+.anexos{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none;font-size:14px}
+.anexos:empty{display:none}
+.anexos img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.anexos a{color:var(--teal);font-weight:600;overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:15px;display:none;z-index:9;max-width:calc(100vw - 32px)}
+</style>
+<style>
+body.travado>header,body.travado>main{visibility:hidden}
+.login{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;overflow:auto;color:#e8f3f4;font-family:Montserrat,Inter,sans-serif;background:radial-gradient(ellipse at 25% 15%,#13606a 0,#072128 42%,#02090c 100%)}
+.login[hidden]{display:none}
+.lg-grade{position:absolute;inset:0;background-image:linear-gradient(#4fb6bd12 1px,transparent 1px),linear-gradient(90deg,#4fb6bd12 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%);pointer-events:none}
+.lg-orbitas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lg-orbitas ellipse{fill:none;transform-origin:50% 50%;transform-box:view-box}
+.o1{stroke:#c9a86c55;stroke-width:1.2;animation:gira 60s linear infinite}
+.o2{stroke:#4fb6bd40;stroke-width:1;animation:gira 90s linear infinite reverse}
+.o3{stroke:#4fb6bd22;stroke-width:1;stroke-dasharray:4 10;animation:gira 120s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.lg-card{position:relative;width:min(420px,100%);padding:34px 32px 28px;border-radius:22px;background:#07222acc;border:1px solid #4fb6bd59;box-shadow:0 0 0 1px #c9a86c1f inset,0 24px 80px #000a,0 0 60px #4fb6bd26;backdrop-filter:blur(14px);display:grid;gap:14px}
+.lg-card::before{content:"";position:absolute;left:28px;right:28px;top:-1px;height:2px;background:linear-gradient(90deg,transparent,#e6cf9f,#4fb6bd,transparent);border-radius:2px}
+.lg-logo{width:170px;height:auto;justify-self:center;filter:drop-shadow(0 0 18px #4fb6bd40)}
+.lg-sub{margin:0;text-align:center;font-size:13px;color:#9fc3c6;letter-spacing:.08em}
+.lg-card h2{margin:6px 0 0;font-size:24px;font-weight:500;color:#fff}
+.lg-txt{margin:0;font-size:14px;color:#b9d3d5;line-height:1.5}
+.lg-card label{display:grid;gap:6px;font-size:13px;font-weight:500;color:#9fc3c6}
+.lg-card input{min-height:48px;font:16px Montserrat,Inter,sans-serif;color:#fff;background:#ffffff0a;border:1px solid #ffffff26;border-radius:12px;padding:0 14px;outline:0;transition:border-color .2s,box-shadow .2s}
+.lg-card input:focus{border-color:#4fb6bd;box-shadow:0 0 0 3px #4fb6bd33,0 0 18px #4fb6bd40}
+.lg-err{margin:0;min-height:1.2em;font-size:14px;color:#ff9b8f}
+.lg-btn{min-height:50px;border:1px solid #e6cf9f66;border-radius:12px;font:600 16px Montserrat,Inter,sans-serif;color:#fff;cursor:pointer;background:linear-gradient(100deg,#0b5d63,#1c8f97 60%,#4fb6bd);box-shadow:0 8px 28px #4fb6bd40}
+.lg-btn:hover{filter:brightness(1.1)}.lg-btn:disabled{opacity:.6;cursor:wait}
+.lg-link{background:none;border:0;color:#e6cf9f;font:500 14px Montserrat,Inter,sans-serif;cursor:pointer;justify-self:center;min-height:44px;text-decoration:underline}
+.lg-rod{margin:4px 0 0;text-align:center;font-size:12px;color:#7fa3a6}
+.sessao{display:flex;align-items:center;gap:8px;margin-inline-start:auto;color:#fff;font-size:14px}
+.sessao b{font-weight:600}.sessao small{opacity:.8}
+.papel-tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:var(--free);color:var(--teal)}
+.utab{width:100%;border-collapse:collapse;font-size:14px}.utab th,.utab td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.unovo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:600px){.unovo{grid-template-columns:minmax(0,1fr)}.lg-card{padding:28px 20px 22px}}
+</style>
+</head>
+<body class="travado">
+<div id="login" class="login" hidden>
+ <div class="lg-grade" aria-hidden="true"></div>
+ <svg class="lg-orbitas" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <ellipse class="o1" cx="500" cy="350" rx="420" ry="120" transform="rotate(-18 500 350)"/>
+  <ellipse class="o2" cx="500" cy="350" rx="330" ry="210"/>
+  <ellipse class="o3" cx="500" cy="350" rx="470" ry="300"/>
+ </svg>
+ <form id="fLogin" class="lg-card" novalidate>
+  <img src="logo-branco.svg" alt="Alpha Ribimagem — Medicina Diagnóstica" class="lg-logo">
+  <p class="lg-sub">Agenda de tomografia · acesso restrito</p>
+  <h2 id="lgTitulo">Entrar</h2>
+  <p class="lg-txt" id="lgTexto"></p>
+  <div id="lgCampos" style="display:grid;gap:12px"></div>
+  <p class="lg-err" id="lgErro" role="alert"></p>
+  <button class="lg-btn" id="lgBtn" type="submit">Entrar</button>
+  <button type="button" class="lg-link" id="lgAlt" hidden></button>
+  <p class="lg-rod">Seu acesso fica registrado em cada agendamento.</p>
+ </form>
+</div>
+
+<header>
+ <div class="wrap">
+  <div class="marca">
+   <img src="logo-branco.svg" alt="Alpha Ribimagem — Medicina Diagnóstica" class="logo">
+   <div>
+    <h1>Agenda de tomografia</h1>
+    <p>Dias úteis · 08:30–11:30 e 14:00–17:00 · de 15 em 15 minutos</p>
+   </div>
+  </div>
+  <div class="bar">
+   <button id="ant" aria-label="Período anterior">← Anterior</button>
+   <button id="hoje">Hoje</button>
+   <button id="prox" aria-label="Próximo período">Próximo →</button>
+   <div class="vis" role="group" aria-label="Visão da agenda">
+    <button id="vDia" aria-pressed="false">Dia</button>
+    <button id="vSemana" aria-pressed="true">Semana</button>
+    <button id="vMes" aria-pressed="false">Mês</button>
+   </div>
+   <span id="titulo"></span>
+   <button class="btn" id="btnImprimir">Imprimir / PDF</button>
+   <span id="adminSlot"></span>
+   <label class="op" id="opLabel" hidden>Seu nome <input id="operador" placeholder="Quem está agendando" autocomplete="name"></label>
+   <span class="sessao" id="sessaoSlot"></span>
+  </div>
+ </div>
+</header>
+
+<main>
+ <div id="aviso" role="status"></div>
+ <div class="resumo">
+  <span><b id="nLivres">–</b> livres no período</span>
+  <span><b id="nAg">–</b> agendados</span>
+  <span class="leg"><i style="background:var(--free)"></i>Livre</span>
+  <span class="leg"><i style="background:var(--hold)"></i>Em reserva</span>
+  <span class="leg"><i style="background:var(--busy)"></i>Agendado</span>
+  <span class="leg"><i class="sw-bl"></i>Bloqueado</span>
+ </div>
+ <div id="vista"></div>
+</main>
+
+<dialog id="dlgNovo">
+ <form id="fNovo" method="dialog">
+  <div class="dh"><h2>Novo agendamento</h2><p id="novoQuando"></p></div>
+  <div class="db">
+   <p class="cont" id="contagem"></p>
+   <label>Paciente <input id="paciente" required maxlength="120" autocomplete="off"></label>
+   <label>Exame
+    <select id="exame">
+     <option>TC de crânio</option><option>TC de seios da face</option><option>TC de pescoço</option><option>TC de tórax</option><option>TC de abdome total</option><option>TC de pelve</option><option>TC de coluna cervical</option><option>TC de coluna torácica</option><option>TC de coluna lombar</option><option>Angio-TC</option><option>TC de membros</option><option>Outro</option>
+    </select>
+   </label>
+   <label>Médico solicitante <input id="solicitante" maxlength="120" autocomplete="off" placeholder="Nome e CRM de quem pediu o exame"></label>
+   <label>Médico executor <input id="executor" list="listaMedicos" maxlength="120" autocomplete="off" placeholder="Médico que vai laudar ou acompanhar"></label>
+   <datalist id="listaMedicos"></datalist>
+   <label>Telefone <input id="telefone" type="tel" maxlength="30" autocomplete="off"></label>
+   <label>Observações <textarea id="obs" maxlength="500" placeholder="Convênio, contraste, preparo…"></textarea></label>
+   <div id="anexosNovo"></div>
+   <p class="err" id="erroNovo"></p>
+  </div>
+  <div class="acoes">
+   <button type="button" id="soltar">Desistir do horário</button>
+   <button type="submit" class="pri" id="confirmar">Confirmar agendamento</button>
+  </div>
+ </form>
+</dialog>
+
+<dialog id="dlgVer">
+ <div class="dh"><h2 id="verPac"></h2><p id="verQuando"></p></div>
+ <div class="db"><dl id="verDl"></dl><div id="anexosVer"></div><p class="err" id="erroVer"></p></div>
+ <div class="acoes">
+  <button type="button" class="del" id="cancelar">Cancelar agendamento</button>
+  <button type="button" class="pri" id="fechar">Fechar</button>
+ </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/anexos.js"></script>
+<script src="js/impressao.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

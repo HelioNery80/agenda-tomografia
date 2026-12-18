@@ -1,0 +1,538 @@
+window.App = {
+  db: null,
+  assets: null,
+  user: null,
+  downloads: null,
+  isAdmin: false,
+  horarios: (function () {
+    const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const a = [];
+    for (let m = 8 * 60 + 30; m <= 11 * 60 + 15; m += 15) a.push(hm(m));
+    for (let m = 14 * 60; m <= 16 * 60 + 45; m += 15) a.push(hm(m));
+    return a;
+  })(),
+  view: 'semana',
+  ref: (function () {
+    const h = new Date(), x = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+    if (x.getDay() === 0) x.setDate(x.getDate() + 1);
+    else if (x.getDay() === 6) x.setDate(x.getDate() + 2);
+    return x;
+  })(),
+  slots: new Map(),
+  bloqueios: new Map(),
+  extraCampos: [],
+  util: {},
+  range: null,
+  isBloqueado: null,
+  on: null,
+  emit: null,
+  render: null,
+  abrirDetalhes: null
+};
+
+(function () {
+  const App = window.App;
+  const HOLD = 180000;
+  const DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta'];
+  const ALMOCO = '<div class="almoco">Almoço 11:30–14:00</div>';
+  const $ = id => document.getElementById(id);
+  const tab = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const p2 = n => String(n).padStart(2, '0');
+  const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const parse = s => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };
+  const chave = (date, time) => date + '_' + time.replace(':', '');
+  const addDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const diaUtil = d => d.getDay() >= 1 && d.getDay() <= 5;
+  const segunda = d => {
+    const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const w = x.getDay();
+    return addDias(x, w === 0 ? 1 : w === 6 ? 2 : 1 - w);
+  };
+  const ancora = () => {
+    const h = new Date(), x = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+    if (x.getDay() === 0) return addDias(x, 1);
+    if (x.getDay() === 6) return addDias(x, 2);
+    return x;
+  };
+  const quandoTxt = (date, time) => parse(date).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }) + ' às ' + time;
+  const diasUteis = (ini, fim) => {
+    const out = [], f = parse(fim);
+    for (let x = parse(ini); x <= f; x = addDias(x, 1)) if (diaUtil(x)) out.push(ymd(x));
+    return out;
+  };
+  const ehPassado = (d, h, agora) => {
+    const x = parse(d), [hh, mm] = h.split(':').map(Number);
+    return new Date(x.getFullYear(), x.getMonth(), x.getDate(), hh, mm) < agora;
+  };
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+  function estado(d) {
+    if (!d) return 'livre';
+    if (d.status === 'booked') return 'ag';
+    if (d.status === 'hold' && d.holdUntil > Date.now()) return d.holdBy === tab ? 'meu' : 'res';
+    return 'livre';
+  }
+
+  function toast(t) {
+    const e = $('toast');
+    e.textContent = t;
+    e.style.display = 'block';
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => e.style.display = 'none', 4000);
+  }
+
+  function aviso(t) {
+    const e = $('aviso');
+    e.textContent = t || '';
+    e.style.display = t ? 'block' : 'none';
+  }
+
+  Object.assign(App.util, { esc, p2, ymd, parse, chave, quandoTxt, diasUteis, estado, toast });
+
+  App.isBloqueado = (date, time) => {
+    const dia = App.bloqueios.get(date);
+    if (dia) return dia.motivo || 'Bloqueado';
+    if (!time) return null;
+    const h = App.bloqueios.get(chave(date, time));
+    return h ? (h.motivo || 'Bloqueado') : null;
+  };
+
+  App.range = () => {
+    const x = App.ref;
+    if (App.view === 'dia') {
+      const d = ymd(x);
+      return { ini: d, fim: d };
+    }
+    if (App.view === 'semana') {
+      const s = segunda(x);
+      return { ini: ymd(s), fim: ymd(addDias(s, 4)) };
+    }
+    const pri = new Date(x.getFullYear(), x.getMonth(), 1);
+    const ult = new Date(x.getFullYear(), x.getMonth() + 1, 0);
+    while (!diaUtil(ult)) ult.setDate(ult.getDate() - 1);
+    return { ini: ymd(pri), fim: ymd(ult) };
+  };
+
+  // Eventos
+  const listeners = {};
+  let pronto = false;
+  App.on = (ev, fn) => {
+    (listeners[ev] = listeners[ev] || []).push(fn);
+    if (ev === 'ready' && pronto) {
+      try { fn(App); } catch (e) { console.error(e); }
+    }
+  };
+  App.emit = (ev, payload) => {
+    for (const fn of (listeners[ev] || [])) {
+      try { fn(payload); } catch (e) { console.error(e); }
+    }
+  };
+
+  // Operador
+  try { $('operador').value = localStorage.getItem('agTC.operador') || ''; } catch (e) {}
+  $('operador').addEventListener('change', () => {
+    try { localStorage.setItem('agTC.operador', $('operador').value.trim()); } catch (e) {}
+  });
+  const operador = () => (App.sessao && App.sessao.nome) || $('operador').value.trim() || 'Sem nome';
+  const pode = a => (App.pode ? App.pode(a) : true);
+
+  // Contagem e células
+  function contar(d, agora) {
+    let livres = 0, ag = 0;
+    for (const h of App.horarios) {
+      const st = estado(App.slots.get(chave(d, h)));
+      if (st === 'ag') { ag++; continue; }
+      if (st !== 'livre') continue;
+      if (App.isBloqueado(d, h)) continue;
+      if (ehPassado(d, h, agora)) continue;
+      livres++;
+    }
+    return { livres, ag };
+  }
+
+  function celula(d, h, agora) {
+    const k = chave(d, h), doc = App.slots.get(k), st = estado(doc), bloq = App.isBloqueado(d, h);
+    let tipo = 'livre', cls = 'c', lin = 'Livre', lab = 'livre';
+    if (st === 'ag') {
+      tipo = 'ag'; cls += ' b';
+      lin = esc(doc.paciente) + ' · ' + esc(doc.exame);
+      lab = 'agendado: ' + esc(doc.paciente);
+    } else if (ehPassado(d, h, agora)) {
+      tipo = 'p'; cls += ' p'; lin = '—'; lab = 'horário passado';
+    } else if (bloq) {
+      tipo = 'bl'; cls += ' bl'; lin = esc(bloq); lab = 'bloqueado: ' + esc(bloq);
+    } else if (st === 'res') {
+      tipo = 'res'; cls += ' h';
+      lin = 'Em reserva por ' + esc(doc.operador);
+      lab = 'em reserva';
+    } else if (st === 'meu') {
+      tipo = 'meu'; cls += ' m';
+      lin = 'Você está reservando';
+      lab = 'reservado por você';
+    }
+    if (trabalhando.has(k)) cls += ' w';
+    const dis = tipo === 'p' || tipo === 'bl' || tipo === 'res';
+    return `<button class="${cls}" data-k="${k}" data-d="${d}" data-h="${h}" aria-label="${quandoTxt(d, h)}, ${lab}"${dis ? ' disabled' : ''}><span class="t">${h}</span><span class="s">${lin}</span></button>`;
+  }
+
+  // Visões
+  function vistaSemana(agora) {
+    const s = segunda(App.ref);
+    const ds = [0, 1, 2, 3, 4].map(i => { const x = addDias(s, i); return { n: DIAS[i], d: ymd(x), x }; });
+    const hoje = ymd(new Date());
+    let h = '<div></div>' + ds.map(x => `<div class="dia${x.d === hoje ? ' hj' : ''}">${x.n.slice(0, 3)}<small>${x.x.getDate()}/${x.x.getMonth() + 1}</small></div>`).join('');
+    for (const hr of App.horarios) {
+      if (hr === '14:00') h += ALMOCO;
+      h += `<div class="hr">${hr}</div>`;
+      for (const x of ds) h += celula(x.d, hr, agora);
+    }
+    return `<div class="grade">${h}</div>`;
+  }
+
+  function vistaDia(agora) {
+    const d = ymd(App.ref);
+    let h = '';
+    for (const hr of App.horarios) {
+      if (hr === '14:00') h += ALMOCO;
+      h += celula(d, hr, agora);
+    }
+    return `<div class="lista">${h}</div>`;
+  }
+
+  function vistaMes(agora) {
+    const ano = App.ref.getFullYear(), mes = App.ref.getMonth();
+    const pri = new Date(ano, mes, 1), ult = new Date(ano, mes + 1, 0), hoje = ymd(new Date());
+    let h = DIAS.map(n => `<div class="dia">${n.slice(0, 3)}</div>`).join('');
+    for (let w = segunda(pri); w <= ult; w = addDias(w, 7)) {
+      for (let i = 0; i < 5; i++) {
+        const x = addDias(w, i);
+        if (x.getMonth() !== mes) {
+          h += `<div class="mc fora"><span class="n">${x.getDate()}</span></div>`;
+          continue;
+        }
+        const d = ymd(x), bloq = App.isBloqueado(d, null), c = contar(d, agora);
+        const pass = d < hoje;
+        const info = bloq
+          ? `<span class="mb">Bloqueado: ${esc(bloq)}</span>`
+          : pass ? `<span class="mi">${c.ag ? c.ag + ' agendados' : 'Encerrado'}</span>`
+          : `<span class="mi">${c.livres} livres · ${c.ag} agendados</span>`;
+        h += `<button class="mc${d === hoje ? ' hj' : ''}${bloq ? ' bl' : ''}${pass ? ' pas' : ''}" data-dia="${d}" aria-label="Ver o dia ${x.getDate()}/${mes + 1}"><span class="n">${x.getDate()}</span>${info}</button>`;
+      }
+    }
+    return `<div class="mgrade">${h}</div>`;
+  }
+
+  function marcarVisao() {
+    for (const [id, v] of [['vDia', 'dia'], ['vSemana', 'semana'], ['vMes', 'mes']]) {
+      $(id).setAttribute('aria-pressed', String(App.view === v));
+    }
+  }
+
+  function render() {
+    const agora = new Date(), v = App.view, r = App.range();
+    let tit;
+    if (v === 'dia') {
+      tit = cap(App.ref.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+    } else if (v === 'semana') {
+      tit = parse(r.ini).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) + ' – ' +
+            parse(r.fim).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+    } else {
+      tit = cap(App.ref.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
+    }
+    $('titulo').textContent = tit;
+    $('vista').innerHTML = v === 'dia' ? vistaDia(agora) : v === 'mes' ? vistaMes(agora) : vistaSemana(agora);
+    let livres = 0, ag = 0;
+    for (const d of diasUteis(r.ini, r.fim)) {
+      const c = contar(d, agora);
+      livres += c.livres;
+      ag += c.ag;
+    }
+    $('nLivres').textContent = App.db ? livres : '–';
+    $('nAg').textContent = App.db ? ag : '–';
+    marcarVisao();
+  }
+  App.render = render;
+
+  // Assinaturas
+  let subSlots = null, chaveRange = null, timerLoad = null;
+
+  function assinarSlots() {
+    if (!App.db) return;
+    const r = App.range(), k = r.ini + '|' + r.fim;
+    if (k === chaveRange) return;
+    chaveRange = k;
+    if (subSlots) subSlots();
+    subSlots = null;
+    App.slots = new Map();
+    clearTimeout(timerLoad);
+    timerLoad = setTimeout(() => aviso('Ainda não foi possível carregar a agenda; os horários podem estar desatualizados.'), 10000);
+    subSlots = App.db.collection('slots').where('date', '>=', r.ini).where('date', '<=', r.fim).onSnapshot(s => {
+      if (k !== chaveRange) return;
+      App.slots = new Map(s.docs.map(x => [x.id, x.data()]));
+      if (!s.metadata.fromCache) { clearTimeout(timerLoad); aviso(''); }
+      render();
+      App.emit('data');
+    }, e => {
+      if (k !== chaveRange) return;
+      clearTimeout(timerLoad);
+      aviso('A conexão com a agenda caiu (' + e.code + '). Recarregue a página para ver os horários atualizados.');
+    });
+  }
+
+  function assinarBloqueios() {
+    App.db.collection('bloqueios').onSnapshot(s => {
+      App.bloqueios = new Map(s.docs.map(x => [x.id, x.data()]));
+      render();
+      App.emit('data');
+    }, e => aviso('Não foi possível ler os bloqueios (' + e.code + ').'));
+  }
+
+  // Reserva
+  let atual = null, timerCont = null, verK = null;
+  const trabalhando = new Set();
+
+  async function trava(ref) {
+    for (let i = 0; i < 8; i++) {
+      const r = await ref.acquire({ holder: tab, ttlMs: 5000 });
+      if (r.acquired) return true;
+      await sleep(400 + Math.random() * 500);
+    }
+    return false;
+  }
+
+  async function clicar(b) {
+    const k = b.dataset.k, d = b.dataset.d, h = b.dataset.h, doc = App.slots.get(k), st = estado(doc);
+    if (st === 'ag') { abrirVer(k, doc); return; }
+    if (st === 'meu') { abrirNovo(k, d, h, doc.holdUntil); return; }
+    if (!pode('agendar')) { toast('Seu usuário pode consultar a agenda, mas não agendar.'); return; }
+    if (!App.db) { toast('A agenda não está conectada.'); return; }
+    const bl = App.isBloqueado(d, h);
+    if (bl) { toast('Horário bloqueado: ' + bl); return; }
+    if (trabalhando.has(k)) return;
+    trabalhando.add(k); render();
+    try {
+      const ref = App.db.collection('slots').doc(k);
+      if (!await trava(ref)) { toast('Outra pessoa está pegando este horário agora.'); return; }
+      const s = await ref.get(), cur = s.exists ? s.data() : null, e = estado(cur);
+      if (e === 'ag' || e === 'res') { toast('Este horário acabou de ser pego por outra pessoa.'); return; }
+      if (App.isBloqueado(d, h)) { toast('Este horário acabou de ser bloqueado.'); return; }
+      const ate = Date.now() + HOLD;
+      await ref.set({ date: d, time: h, status: 'hold', holdBy: tab, holdUntil: ate, operador: operador() });
+      abrirNovo(k, d, h, ate);
+    } catch (e) {
+      toast(e && e.code === 'invalid_argument' ? 'Você não tem permissão para agendar nesta agenda.' : 'Não foi possível reservar o horário. Tente de novo.');
+    } finally {
+      trabalhando.delete(k); render();
+    }
+  }
+
+  function abrirNovo(k, d, h, ate) {
+    atual = { k, d, h, ate };
+    $('novoQuando').textContent = quandoTxt(d, h);
+    $('erroNovo').textContent = '';
+    const tick = () => {
+      if (!atual) return;
+      const r = Math.max(0, atual.ate - Date.now());
+      $('contagem').textContent = r > 0
+        ? `Horário segurado para você por ${Math.floor(r / 60000)}:${p2(Math.floor(r / 1000) % 60)}. Ninguém mais consegue usá-lo enquanto isso.`
+        : 'O tempo de reserva acabou. Se ninguém pegou o horário, ainda dá para confirmar.';
+    };
+    tick();
+    clearInterval(timerCont);
+    timerCont = setInterval(tick, 1000);
+    if (!$('dlgNovo').open) $('dlgNovo').showModal();
+    $('paciente').focus();
+    App.emit('form-open', { container: $('anexosNovo'), key: k, date: d, time: h });
+  }
+
+  async function soltar() {
+    const a = atual;
+    atual = null;
+    clearInterval(timerCont);
+    if ($('dlgNovo').open) $('dlgNovo').close();
+    App.emit('form-close');
+    if (!a || !App.db) return;
+    try {
+      const ref = App.db.collection('slots').doc(a.k);
+      const s = await ref.get();
+      const c = s.exists ? s.data() : null;
+      if (c && c.status === 'hold' && c.holdBy === tab) await ref.delete();
+    } catch (e) {}
+  }
+
+  $('fNovo').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (!atual) return;
+    const a = atual;
+    const pac = $('paciente').value.trim();
+    if (!pac) { $('erroNovo').textContent = 'Informe o nome do paciente.'; return; }
+    const btn = $('confirmar');
+    btn.disabled = true;
+    $('erroNovo').textContent = '';
+    try {
+      if (App.isBloqueado(a.d, a.h)) { $('erroNovo').textContent = 'Este horário foi bloqueado pela administração.'; return; }
+      const ref = App.db.collection('slots').doc(a.k);
+      if (!await trava(ref)) { $('erroNovo').textContent = 'Horário ocupado no momento; tente de novo.'; return; }
+      const s = await ref.get(), c = s.exists ? s.data() : null, e = estado(c);
+      if (e === 'ag' || e === 'res') { $('erroNovo').textContent = 'Que pena: outra pessoa pegou este horário. Escolha outro.'; return; }
+      if (App.isBloqueado(a.d, a.h)) { $('erroNovo').textContent = 'Este horário foi bloqueado pela administração.'; return; }
+      const doc = {
+        date: a.d, time: a.h, status: 'booked', paciente: pac,
+        exame: $('exame').value, telefone: $('telefone').value.trim(), obs: $('obs').value.trim(),
+        solicitante: $('solicitante').value.trim(), executor: $('executor').value.trim(),
+        operador: operador(), operadorLogin: (App.sessao && App.sessao.login) || '', criadoEm: Date.now()
+      };
+      for (const f of App.extraCampos) Object.assign(doc, f() || {});
+      for (const key of Object.keys(doc)) if (doc[key] === undefined) delete doc[key];
+      await ref.set(doc);
+      toast('Agendado: ' + pac + ' — ' + quandoTxt(a.d, a.h));
+      atual = null;
+      clearInterval(timerCont);
+      $('fNovo').reset();
+      $('dlgNovo').close();
+      App.emit('form-close');
+    } catch (e) {
+      $('erroNovo').textContent = 'Não foi possível salvar. Tente de novo.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('soltar').addEventListener('click', soltar);
+  $('dlgNovo').addEventListener('cancel', ev => { ev.preventDefault(); soltar(); });
+
+  // Detalhes
+  function abrirVer(k, doc) {
+    verK = k;
+    $('verPac').textContent = doc.paciente || '';
+    $('verQuando').textContent = quandoTxt(doc.date, doc.time);
+    const linhas = [
+      ['Exame', doc.exame],
+      ['Médico solicitante', doc.solicitante || '—'],
+      ['Médico executor', doc.executor || '—'],
+      ['Telefone', doc.telefone || '—'],
+      ['Observações', doc.obs || '—'],
+      ['Agendado por', doc.operador || '—'],
+      ['Em', doc.criadoEm ? new Date(doc.criadoEm).toLocaleString('pt-BR') : '—']
+    ];
+    $('verDl').innerHTML = linhas.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
+    $('erroVer').textContent = '';
+    const c = $('cancelar');
+    c.textContent = 'Cancelar agendamento';
+    c.dataset.c = '';
+    c.disabled = false;
+    c.hidden = !pode('cancelar');
+    if (!$('dlgVer').open) $('dlgVer').showModal();
+    App.emit('details-open', { container: $('anexosVer'), key: k, doc });
+  }
+
+  App.abrirDetalhes = async key => {
+    let doc = App.slots.get(key);
+    if (!doc && App.db) {
+      try {
+        const s = await App.db.collection('slots').doc(key).get();
+        doc = s.exists ? s.data() : null;
+      } catch (e) {}
+    }
+    if (doc && doc.status === 'booked') { abrirVer(key, doc); return true; }
+    toast('Este horário não está agendado.');
+    return false;
+  };
+
+  $('fechar').addEventListener('click', () => $('dlgVer').close());
+  $('cancelar').addEventListener('click', async () => {
+    const b = $('cancelar');
+    if (!pode('cancelar')) return;
+    if (!b.dataset.c) { b.dataset.c = '1'; b.textContent = 'Toque de novo para cancelar'; return; }
+    b.disabled = true;
+    try {
+      await App.db.collection('slots').doc(verK).delete();
+      $('dlgVer').close();
+      toast('Agendamento cancelado; o horário voltou a ficar livre.');
+    } catch (e) {
+      $('erroVer').textContent = 'Não foi possível cancelar.';
+    } finally {
+      b.disabled = false;
+    }
+  });
+
+  // Navegação
+  function atualizar() {
+    marcarVisao();
+    assinarSlots();
+    render();
+  }
+
+  function mover(s) {
+    const x = App.ref;
+    if (App.view === 'dia') {
+      let y = new Date(x.getFullYear(), x.getMonth(), x.getDate());
+      do { y = addDias(y, s); } while (!diaUtil(y));
+      App.ref = y;
+    } else if (App.view === 'semana') {
+      App.ref = addDias(x, 7 * s);
+    } else {
+      App.ref = new Date(x.getFullYear(), x.getMonth() + s, 1);
+    }
+    atualizar();
+  }
+
+  $('ant').addEventListener('click', () => mover(-1));
+  $('prox').addEventListener('click', () => mover(1));
+  $('hoje').addEventListener('click', () => { App.ref = ancora(); atualizar(); });
+  $('vDia').addEventListener('click', () => { App.view = 'dia'; atualizar(); });
+  $('vSemana').addEventListener('click', () => { App.view = 'semana'; atualizar(); });
+  $('vMes').addEventListener('click', () => { App.view = 'mes'; atualizar(); });
+
+  $('vista').addEventListener('click', e => {
+    const m = e.target.closest('button.mc');
+    if (m) { App.ref = parse(m.dataset.dia); App.view = 'dia'; atualizar(); return; }
+    const b = e.target.closest('button.c');
+    if (b && !b.disabled) clicar(b);
+  });
+
+  addEventListener('pagehide', () => { if (atual) soltar(); });
+  setInterval(render, 30000);
+
+  // Inicialização
+  async function iniciar() {
+    if (document.readyState === 'loading') await new Promise(r => addEventListener('DOMContentLoaded', r, { once: true }));
+    aviso('Conectando à agenda…');
+    const t = setTimeout(() => aviso('A agenda compartilhada não respondeu. Abra pela página do artefato, conectado à sua conta.'), 15000);
+    const use = async n => {
+      try { return window.claude && window.claude.use ? await window.claude.use(n) : null; } catch (e) { return null; }
+    };
+    App.db = await use('db');
+    App.assets = await use('assets');
+    App.user = await use('user');
+    App.downloads = await use('downloads');
+    clearTimeout(t);
+
+    let adm = false, dono = false;
+    try { adm = !!(await App.user?.canEdit?.()); } catch (e) {}
+    try { dono = !!(await App.user?.isOwner?.()); } catch (e) {}
+    App.plataformaAdmin = adm || dono;
+    App.plataformaDono = dono;
+    App.isAdmin = App.plataformaAdmin;
+    if (App.db && App.autenticar) {
+      aviso('');
+      await App.autenticar();
+      App.isAdmin = App.pode('admin');
+    }
+
+    if (!App.db) {
+      aviso('A agenda compartilhada não está disponível nesta visualização. Abra o link do artefato conectado à sua conta.');
+    } else {
+      aviso('');
+      assinarBloqueios();
+      assinarSlots();
+    }
+    pronto = true;
+    App.emit('ready', App);
+  }
+
+  App.util.toast = toast;
+  render();
+  iniciar();
+})();
