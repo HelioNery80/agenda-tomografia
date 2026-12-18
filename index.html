@@ -108,8 +108,10 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 
 /* Dia */
 .lista{display:grid;gap:4px}
-.lista .c{min-height:56px;display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:10px;font-size:15px}
-.lista .c .t{font-size:16px}
+.lista .c{min-height:56px;display:grid;grid-template-columns:176px minmax(0,1fr);align-items:center;gap:14px;font-size:15px}
+.lista .c .t{font-size:16px;justify-content:flex-start;gap:10px;min-width:64px}
+.lista .c .t .st{font-size:12px}
+@media(max-width:600px){.lista .c{grid-template-columns:150px minmax(0,1fr);gap:8px}.lista .c .t .st{font-size:11px;padding:1px 5px}}
 .lista .c .s{white-space:normal;overflow-wrap:anywhere}
 
 /* Mês */
