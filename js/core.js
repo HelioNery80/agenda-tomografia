@@ -389,15 +389,21 @@ window.App = {
       else if (st === 'ag') { obs = 'agendado'; dis = true; }
       else if (st === 'res') { obs = esc(doc.operador || 'outra pessoa') + ' agendando'; dis = true; }
       else if (st === 'meu') { obs = 'reservado por você em outra janela'; dis = true; }
-      return `<label class="ex${marcado ? ' on' : ''}${dis && !marcado ? ' off' : ''}"><input type="checkbox" data-k="${k}" data-h="${h}"${marcado ? ' checked' : ''}${dis && !marcado ? ' disabled' : ''}><b>${h}</b>${obs ? `<small>${obs}</small>` : ''}</label>`;
+      const lab = `<label class="ex${marcado ? ' on' : ''}${dis && !marcado ? ' off' : ''}"><input type="checkbox" data-k="${k}" data-h="${h}"${marcado ? ' checked' : ''}${dis && !marcado ? ' disabled' : ''}><b>${h}</b>${obs ? `<small>${obs}</small>` : ''}</label>`;
+      if (!marcado) return `<div class="ex-item">${lab}</div>`;
+      const escolhido = extras.get(k).exame || $('exame').value;
+      const opts = [...$('exame').options].map(o => `<option value="${esc(o.value)}"${o.value === escolhido ? ' selected' : ''}>${esc(o.text)}</option>`).join('');
+      return `<div class="ex-item">${lab}<select class="ex-exame" data-k="${k}" aria-label="Exame das ${esc(h)}">${opts}</select></div>`;
     }).join('');
     const n = extras.size;
     box.innerHTML = seguintes.length
-      ? `<p class="ex-tit">Agendar mais horários para este paciente neste dia${n ? ` <span>(${n + 1} horários no total)</span>` : ''}</p><div class="ex-grade">${itens}</div>`
+      ? `<p class="ex-tit">Agendar mais horários para este paciente neste dia (escolha o exame de cada um)${n ? ` <span>(${n + 1} horários no total)</span>` : ''}</p><div class="ex-grade">${itens}</div>`
       : '';
   }
 
   $('extras').addEventListener('change', async ev => {
+    const sel = ev.target.closest('select.ex-exame');
+    if (sel) { const x = extras.get(sel.dataset.k); if (x) x.exame = sel.value; return; }
     const cb = ev.target.closest('input[type=checkbox][data-k]');
     if (!cb || !atual) return;
     const k = cb.dataset.k, h = cb.dataset.h, d = atual.d;
@@ -406,7 +412,7 @@ window.App = {
       ocupandoExtra.add(k); desenharExtras();
       try {
         const r = await segurar(k, d, h);
-        if (r.ok && atual && atual.d === d) extras.set(k, { d, h, ate: r.ate });
+        if (r.ok && atual && atual.d === d) extras.set(k, { d, h, ate: r.ate, exame: $('exame').value });
         else { if (r.ok) liberar(k); toast(h + ': ' + r.msg + '.'); }
       } catch (e) { toast('Não foi possível reservar ' + h + '.'); }
       finally { ocupandoExtra.delete(k); desenharExtras(); }
@@ -416,7 +422,7 @@ window.App = {
       liberar(k);
     }
   });
-  App.on('data', () => { if (atual) desenharExtras(); });
+  App.on('data', () => { if (atual && !(document.activeElement && document.activeElement.classList.contains('ex-exame'))) desenharExtras(); });
 
   function abrirNovo(k, d, h, ate) {
     if (!atual || atual.k !== k) extras.clear();
@@ -463,7 +469,7 @@ window.App = {
     btn.disabled = true;
     $('erroNovo').textContent = '';
     try {
-      const alvos = [{ k: a.k, d: a.d, h: a.h }].concat([...extras.entries()].map(([k, x]) => ({ k, d: x.d, h: x.h })))
+      const alvos = [{ k: a.k, d: a.d, h: a.h, exame: $('exame').value }].concat([...extras.entries()].map(([k, x]) => ({ k, d: x.d, h: x.h, exame: x.exame || $('exame').value })))
         .sort((x, y) => x.h.localeCompare(y.h));
       const horas = alvos.map(x => x.h);
       const base = {
@@ -476,7 +482,7 @@ window.App = {
       if (alvos.length > 1) { base.grupo = a.k; base.horarios = horas; }
       for (const f of App.extraCampos) Object.assign(base, f() || {});
       for (const key of Object.keys(base)) if (base[key] === undefined) delete base[key];
-      const feitos = [], falhas = [];
+      const feitos = [], feitosEx = [], falhas = [];
       for (const x of alvos) {
         try {
           if (App.isBloqueado(x.d, x.h)) { falhas.push(x.h + ' (bloqueado)'); continue; }
@@ -484,13 +490,14 @@ window.App = {
           if (!await trava(ref)) { falhas.push(x.h + ' (ocupado)'); continue; }
           const s = await ref.get(), c = s.exists ? s.data() : null, e = estado(c);
           if (e === 'res' || e === 'ag') { falhas.push(x.h + ' (' + ((c && c.operador) || 'outra pessoa') + ' pegou antes)'); continue; }
-          await ref.set(Object.assign({ date: x.d, time: x.h }, base));
+          await ref.set(Object.assign({ date: x.d, time: x.h }, base, { exame: x.exame }));
           feitos.push(x.h);
+          feitosEx.push(x.h + ' ' + x.exame);
           extras.delete(x.k);
         } catch (e) { falhas.push(x.h); }
       }
       if (!feitos.length) { $('erroNovo').textContent = 'Nenhum horário foi agendado: ' + falhas.join(', ') + '. Escolha outro.'; return; }
-      toast('Agendado: ' + pac + ' — ' + quandoTxt(a.d, feitos[0]) + (feitos.length > 1 ? ' (' + feitos.join(', ') + ')' : '') + (falhas.length ? '. Não foi possível: ' + falhas.join(', ') : ''));
+      toast('Agendado: ' + pac + ' — ' + quandoTxt(a.d, feitos[0]) + (feitos.length > 1 ? ' (' + feitosEx.join(', ') + ')' : '') + (falhas.length ? '. Não foi possível: ' + falhas.join(', ') : ''));
       const sobra = [...extras.keys()];
       atual = null;
       extras.clear();

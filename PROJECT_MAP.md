@@ -6,7 +6,12 @@ Página HTML estática publicada como artefato do claude.ai (usa as capacidades 
 agenda-tc/
 ├── index.html        Estrutura da página, CSS, diálogos; carrega jsPDF e os scripts abaixo, nesta ordem
 ├── js/auth.js        Tela de login (futurista, com logo), papéis/permissões e cadastro de usuários (senhas em hash PBKDF2)
+├── js/supabase-adapter.js  Versão GitHub Pages: db/assets/user/downloads sobre o Supabase
+├── js/auth-supabase.js    Versão GitHub Pages: login e usuários via Supabase Auth + tabela perfis
+├── config.js (só no repo) URL e chave pública do Supabase
+├── supabase/schema.sql    Tabelas, RLS, funções e bucket do Supabase
 ├── js/core.js        Núcleo: window.App (estado, banco, horários, visões dia/semana/mês, reserva com trava, diálogos)
+├── js/copiar.js      Copiar um agendamento e colar (duplicar) em horários livres, com faixa "Colando"
 ├── js/anexos.js      Anexos (pedidos médicos, imagens, PDF) no formulário de agendamento e nos detalhes
 ├── js/impressao.js   Gera PDF da agenda do dia, semana ou mês e oferece para baixar/imprimir
 ├── logo-cor.png      Logo colorido pequeno usado no PDF

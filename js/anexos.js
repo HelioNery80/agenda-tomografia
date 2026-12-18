@@ -12,6 +12,7 @@
   // Confirmação do agendamento passa a incluir os anexos pendentes.
   if (!App.extraCampos) App.extraCampos = [];
   App.extraCampos.push(() => ({ anexos: pendentes.slice() }));
+  App.anexosPendentes = () => pendentes.slice();
 
   const idValido = (id) => typeof id === 'string' && ID_RE.test(id);
   const ehImagem = (tipo) => typeof tipo === 'string' && tipo.indexOf('image/') === 0;
