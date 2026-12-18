@@ -8,7 +8,7 @@ window.AgendaSupabase = {
     if (!window.supabase) {
       await new Promise((ok, no) => {
         const s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+        s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
         s.onload = ok; s.onerror = () => no(new Error('não foi possível carregar a biblioteca do Supabase.'));
         document.head.append(s);
       });

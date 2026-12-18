@@ -27,6 +27,11 @@ alter table public.docs replica identity full;
 create index if not exists docs_col_idx on public.docs (col);
 create index if not exists docs_col_date_idx on public.docs (col, (data->>'date'));
 
+-- Acesso pela API (necessário quando o projeto não concede acesso automático a tabelas novas)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
+grant select on public.perfis to authenticated;
+
 -- ---------- quem é quem ----------
 create or replace function public.papel_atual() returns text
 language sql stable security definer set search_path = public as $$
@@ -141,6 +146,11 @@ revoke all on function public.admin_atualizar_perfil(uuid, text, boolean) from a
 revoke all on function public.admin_senha(uuid, text) from anon;
 revoke all on function public.admin_excluir(uuid) from anon;
 revoke all on function public.acquire_lease(text, text, integer) from anon;
+grant execute on function public.tem_usuarios() to anon, authenticated;
+grant execute on function public.eh_ativo(), public.papel_atual() to authenticated;
+grant execute on function public.acquire_lease(text, text, integer), public.doc_merge(text, jsonb), public.bootstrap_admin(text, text),
+  public.admin_criar_perfil(uuid, text, text, text, text), public.admin_atualizar_perfil(uuid, text, boolean),
+  public.admin_senha(uuid, text), public.admin_excluir(uuid) to authenticated;
 
 -- ---------- tempo real ----------
 do $$ begin
