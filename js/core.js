@@ -522,10 +522,6 @@ window.App = {
     $('verPac').textContent = doc.paciente || '';
     $('verQuando').textContent = quandoTxt(doc.date, doc.time);
     const linhas = [
-      ['Exame', doc.exame],
-      ['Médico solicitante', doc.solicitante || '—'],
-      ['Médico executor', doc.executor || '—'],
-      ['Telefone', doc.telefone || '—'],
       ['Agendado por', doc.operador || '—'],
       ['Em', doc.criadoEm ? new Date(doc.criadoEm).toLocaleString('pt-BR') : '—']
     ];
@@ -542,35 +538,83 @@ window.App = {
     App.emit('details-open', { container: $('anexosVer'), key: k, doc });
   }
 
-  // Observação editável, com histórico de quem alterou e o que mudou
+  // Todos os campos do agendamento editáveis, com histórico de quem alterou e o que mudou
+  const CAMPOS = [
+    { c: 'paciente', rot: 'Paciente', tipo: 'texto', max: 120, req: true },
+    { c: 'exame', rot: 'Exame', tipo: 'exame' },
+    { c: 'solicitante', rot: 'Médico solicitante', tipo: 'texto', max: 120 },
+    { c: 'executor', rot: 'Médico executor', tipo: 'texto', max: 120, lista: 'listaMedicos' },
+    { c: 'telefone', rot: 'Telefone', tipo: 'texto', max: 30 },
+    { c: 'obs', rot: 'Observações', tipo: 'area', max: 1000, livre: true }
+  ];
+  App.CAMPOS_EDITAVEIS = CAMPOS;
+  // Junta o histórico novo com o antigo (só da observação), do mais antigo para o mais novo
+  App.historicoDe = doc => {
+    const h = Array.isArray(doc.historico) ? doc.historico.slice() : [];
+    for (const o of (Array.isArray(doc.obsHistorico) ? doc.obsHistorico : [])) {
+      if (!h.some(x => x.em === o.em)) h.push({ em: o.em, por: o.por, login: o.login, campos: [{ campo: 'obs', rotulo: 'Observações', de: o.de, para: o.para }] });
+    }
+    return h.sort((a, b) => (a.em || 0) - (b.em || 0));
+  };
+  const quandoH = t => t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
   function desenharObs(k, doc) {
-    const box = $('obsVer'), pd = pode('agendar') || pode('anexar');
-    const hist = Array.isArray(doc.obsHistorico) ? doc.obsHistorico : [];
-    const quando = t => t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-    box.innerHTML = `<label>Observações<textarea id="obsEdit" maxlength="1000"${pd ? '' : ' readonly'}></textarea></label>` +
-      (pd ? `<div class="obs-acoes"><button type="button" id="obsSalvar" disabled>Salvar observação</button><small id="obsMsg"></small></div>` : '') +
-      (hist.length ? `<details><summary>Alterações da observação (${hist.length})</summary><ol>${hist.slice().reverse().map(h =>
-        `<li><span>${esc(quando(h.em))} · ${esc(h.por || 'alguém')}</span><q><b>Antes:</b> ${esc(h.de || '(vazio)')}</q><q><b>Depois:</b> ${esc(h.para || '(vazio)')}</q></li>`).join('')}</ol></details>` : '');
-    const ta = $('obsEdit');
-    ta.value = doc.obs || '';
-    if (!pd) return;
+    const box = $('obsVer');
+    const podeTudo = pode('agendar'), podeObs = podeTudo || pode('anexar');
+    const hist = App.historicoDe(doc);
+    const opcoesExame = () => {
+      const ops = [...$('exame').options].map(o => o.value);
+      if (doc.exame && !ops.includes(doc.exame)) ops.unshift(doc.exame);
+      return ops.map(v => `<option${v === doc.exame ? ' selected' : ''}>${esc(v)}</option>`).join('');
+    };
+    const campoHtml = f => {
+      const ed = f.livre ? podeObs : podeTudo, ro = ed ? '' : ' disabled';
+      const id = 'ed_' + f.c;
+      if (f.tipo === 'exame') return `<label>${f.rot}<select id="${id}" data-c="${f.c}"${ro}>${opcoesExame()}</select></label>`;
+      if (f.tipo === 'area') return `<label class="larga">${f.rot}<textarea id="${id}" data-c="${f.c}" maxlength="${f.max}"${ed ? '' : ' readonly'}></textarea></label>`;
+      return `<label>${f.rot}<input id="${id}" data-c="${f.c}" maxlength="${f.max}" autocomplete="off"${f.lista ? ` list="${f.lista}"` : ''}${ed ? '' : ' readonly'}></label>`;
+    };
+    const ult = hist[hist.length - 1];
+    const resumo = h => h.campos.map(x => `${esc(x.rotulo || x.campo)}: "${esc(x.de || '(vazio)')}" → "${esc(x.para || '(vazio)')}"`).join('; ');
+    box.innerHTML = `<div id="edWrap" style="display:grid;gap:8px"><p class="ed-tit">Dados do agendamento</p><div class="ed-grade">${CAMPOS.map(campoHtml).join('')}</div>` +
+      (podeObs ? `<div class="obs-acoes"><button type="button" id="obsSalvar" disabled>Salvar alterações</button><small id="obsMsg"></small></div>` : '') +
+      (ult ? `<p class="ed-ult"><b>Última edição:</b> ${esc(ult.por || 'alguém')} em ${esc(quandoH(ult.em))} — ${resumo(ult)}</p>` : '') +
+      (hist.length ? `<details><summary>Histórico de edições (${hist.length})</summary><ol>${hist.slice().reverse().map(h =>
+        `<li><span>${esc(quandoH(h.em))} · ${esc(h.por || 'alguém')}</span>${h.campos.map(x =>
+          `<q><b>${esc(x.rotulo || x.campo)}</b> — antes: ${esc(x.de || '(vazio)')}<br>depois: ${esc(x.para || '(vazio)')}</q>`).join('')}</li>`).join('')}</ol></details>` : '') + '</div>';
+    for (const f of CAMPOS) { const el = $('ed_' + f.c); if (el && f.tipo !== 'exame') el.value = doc[f.c] || ''; }
+    if (!podeObs) return;
     const b = $('obsSalvar');
-    ta.addEventListener('input', () => { b.disabled = ta.value.trim() === (doc.obs || '').trim(); $('obsMsg').textContent = b.disabled ? '' : 'Alteração não salva'; });
+    const mudados = () => CAMPOS.filter(f => { const el = $('ed_' + f.c); return el && !el.disabled && !el.readOnly && el.value.trim() !== String(doc[f.c] || '').trim(); });
+    const wrap = $('edWrap');
+    wrap.addEventListener('input', () => { const m = mudados(); b.disabled = !m.length; $('obsMsg').textContent = m.length ? 'Alterações não salvas: ' + m.map(f => f.rot).join(', ') : ''; });
+    wrap.addEventListener('change', () => wrap.dispatchEvent(new Event('input')));
     b.addEventListener('click', async () => {
-      const novo = ta.value.trim();
+      const m = mudados();
+      if (!m.length) return;
+      if (m.some(f => f.req && !$('ed_' + f.c).value.trim())) { $('obsMsg').textContent = 'O nome do paciente não pode ficar vazio.'; return; }
       b.disabled = true; $('obsMsg').textContent = 'Salvando…';
       try {
         const ref = App.db.collection('slots').doc(k);
         const s0 = await ref.get();
         if (!s0.exists || s0.data().status !== 'booked') { $('obsMsg').textContent = 'Este agendamento não existe mais.'; return; }
-        const atualDoc = s0.data(), antigo = atualDoc.obs || '';
-        if (novo === antigo.trim()) { $('obsMsg').textContent = 'Nada mudou.'; return; }
-        const h = (Array.isArray(atualDoc.obsHistorico) ? atualDoc.obsHistorico : []).concat([{
-          em: Date.now(), por: operador(), login: (App.sessao && App.sessao.login) || '', de: antigo, para: novo
-        }]).slice(-50);
-        await ref.update({ obs: novo, obsHistorico: h, obsEditadoPor: operador(), obsEditadoEm: Date.now() });
-        toast('Observação salva.');
-        desenharObs(k, Object.assign({}, atualDoc, { obs: novo, obsHistorico: h }));
+        const atualDoc = s0.data(), patch = {}, campos = [];
+        for (const f of m) {
+          const novo = $('ed_' + f.c).value.trim(), antigo = String(atualDoc[f.c] || '');
+          if (novo === antigo.trim()) continue;
+          patch[f.c] = novo;
+          campos.push({ campo: f.c, rotulo: f.rot, de: antigo, para: novo });
+        }
+        if (!campos.length) { $('obsMsg').textContent = 'Nada mudou.'; return; }
+        const agora = Date.now();
+        const historico = (Array.isArray(atualDoc.historico) ? atualDoc.historico : [])
+          .concat([{ em: agora, por: operador(), login: (App.sessao && App.sessao.login) || '', campos }]).slice(-100);
+        Object.assign(patch, { historico, editadoPor: operador(), editadoEm: agora });
+        await ref.update(patch);
+        toast('Alterações salvas: ' + campos.map(x => x.rotulo).join(', ') + '.');
+        const novoDoc = Object.assign({}, atualDoc, patch);
+        if (patch.paciente) $('verPac').textContent = patch.paciente;
+        desenharObs(k, novoDoc);
       } catch (e) {
         $('obsMsg').textContent = 'Não foi possível salvar. Tente de novo.';
         b.disabled = false;
@@ -594,8 +638,12 @@ window.App = {
     try {
       const s = await ref.get();
       if (!s.exists || s.data().status !== 'booked') { $('erroVer').textContent = 'Este agendamento não existe mais.'; return; }
-      await ref.update({ situacao: v, situacaoEm: Date.now(), situacaoPor: operador() });
-      const novo = Object.assign({}, s.data(), { situacao: v, situacaoEm: Date.now(), situacaoPor: operador() });
+      const d0 = s.data(), agoraS = Date.now();
+      const historico = (Array.isArray(d0.historico) ? d0.historico : []).concat([{ em: agoraS, por: operador(), login: (App.sessao && App.sessao.login) || '',
+        campos: [{ campo: 'situacao', rotulo: 'Situação', de: SIT[sitDe(d0)], para: SIT[v] }] }]).slice(-100);
+      await ref.update({ situacao: v, situacaoEm: agoraS, situacaoPor: operador(), historico });
+      const novo = Object.assign({}, d0, { situacao: v, situacaoEm: agoraS, situacaoPor: operador(), historico });
+      desenharObs(verK, novo);
       desenharSituacao(verK, novo);
       toast('Situação: ' + SIT[v]);
     } catch (err) {

@@ -88,6 +88,12 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 .sit b{width:100%;font-size:14px}
 .obsv{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .obsv label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.ed-tit{margin:0;font-size:15px;font-weight:700}
+.ed-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ed-grade .larga{grid-column:1/-1}
+.ed-grade input[readonly],.ed-grade textarea[readonly],.ed-grade select:disabled{background:var(--past);color:var(--ink);opacity:1}
+.ed-ult{margin:0;font-size:13px;color:var(--mut);overflow-wrap:anywhere}.ed-ult b{color:var(--ink)}
+@media(max-width:600px){.ed-grade{grid-template-columns:minmax(0,1fr)}}
 .obsv textarea{min-height:80px;resize:vertical}
 .obsv .obs-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .obsv .obs-acoes button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--teal);background:var(--teal);color:#fff;font-weight:600}
@@ -319,12 +325,12 @@ body.travado>header,body.travado>main{visibility:hidden}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="config.js?v=2"></script>
 <script src="js/supabase-adapter.js"></script>
-<script src="js/core.js?v=6"></script>
+<script src="js/core.js?v=7"></script>
 <script src="js/auth.js"></script>
 <script src="js/auth-supabase.js"></script>
 <script src="js/anexos.js?v=2"></script>
 <script src="js/copiar.js?v=1"></script>
 <script src="js/impressao.js?v=2"></script>
-<script src="js/admin.js?v=2"></script>
+<script src="js/admin.js?v=3"></script>
 </body>
 </html>

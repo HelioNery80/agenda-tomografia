@@ -397,11 +397,66 @@
     btnGerar.addEventListener('click', gerarRel);
     btnPdfRel.addEventListener('click', pdfRel);
 
+    // ===== Aba 5: Edições (quem alterou o quê) =====
+    const eDe = el('input', { type: 'date', value: App.util.ymd(new Date(agora0.getFullYear(), agora0.getMonth(), 1)) });
+    const eAte = el('input', { type: 'date', value: App.util.ymd(new Date(agora0.getFullYear(), agora0.getMonth() + 1, 0)) });
+    const eBusca = el('input', { type: 'search', placeholder: 'Filtrar por paciente ou usuário' });
+    const btnEd = el('button', { class: 'btn pri', type: 'button', text: 'Mostrar edições' });
+    const errE = el('p', { class: 'err' }); errE.hidden = true;
+    const corpoE = el('div');
+    let edicoes = null;
+    const pEd = el('div', { role: 'tabpanel' },
+      el('section', { class: 'adm-sec' },
+        el('h3', { text: 'Edições feitas nos agendamentos (pela data do exame)' }),
+        el('div', { class: 'adm-grid' },
+          el('label', { class: 'adm-l' }, 'De', eDe),
+          el('label', { class: 'adm-l' }, 'Até', eAte),
+          btnEd),
+        el('label', { class: 'adm-l' }, 'Busca', eBusca)),
+      errE, corpoE);
+    const quandoE = (t) => t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    async function carregarEd() {
+      mostraMsg(errE, '');
+      if (!eDe.value || !eAte.value || eDe.value > eAte.value) { mostraMsg(errE, 'Escolha um período válido.'); return; }
+      btnEd.disabled = true; corpoE.textContent = 'Carregando…';
+      try {
+        const q = await App.db.collection('slots').where('date', '>=', eDe.value).where('date', '<=', eAte.value).get();
+        edicoes = [];
+        for (const d of q.docs) {
+          const a = d.data();
+          if (!a || a.status !== 'booked') continue;
+          const hist = App.historicoDe ? App.historicoDe(a) : (a.historico || []);
+          for (const h of hist) for (const c of (h.campos || [])) edicoes.push({ id: d.id, em: h.em, por: h.por || '', paciente: a.paciente || '', date: a.date, time: a.time, rotulo: c.rotulo || c.campo, de: c.de || '', para: c.para || '' });
+        }
+        edicoes.sort((x, y) => (y.em || 0) - (x.em || 0));
+        renderEd();
+      } catch (e) { corpoE.textContent = ''; mostraMsg(errE, msgErro(e)); }
+      finally { btnEd.disabled = false; }
+    }
+    function renderEd() {
+      corpoE.textContent = '';
+      if (!edicoes) return;
+      const f = semAcento(eBusca.value.trim());
+      const lista = f ? edicoes.filter((x) => semAcento(x.paciente + ' ' + x.por).includes(f)) : edicoes;
+      corpoE.append(el('p', { class: 'adm-tot', text: `${lista.length} alteração(ões) de campos.` }));
+      if (!lista.length) { corpoE.append(el('p', { class: 'adm-vazio', text: 'Nenhuma edição no período.' })); return; }
+      const tb = el('tbody');
+      for (const x of lista) {
+        const ver = el('button', { class: 'btn', type: 'button', text: 'Ver' });
+        ver.addEventListener('click', () => { dlg.close(); App.abrirDetalhes(x.id); });
+        tb.append(el('tr', null, td(quandoE(x.em)), td(x.por), td(x.paciente), td(brData(x.date) + ' ' + x.time), td(x.rotulo), td(x.de || '(vazio)'), td(x.para || '(vazio)'), el('td', null, ver)));
+      }
+      corpoE.append(el('div', { class: 'adm-wrap' }, el('table', { class: 'adm-tbl' },
+        el('thead', null, el('tr', null, th('Quando'), th('Quem'), th('Paciente'), th('Exame em'), th('Campo'), th('Antes'), th('Depois'), th(''))), tb)));
+    }
+    btnEd.addEventListener('click', carregarEd);
+    eBusca.addEventListener('input', renderEd);
+
     // ===== abas =====
-    const painel = { bloq: pBloq, ag: pAg, rel: pRel, eq: pEq };
+    const painel = { bloq: pBloq, ag: pAg, rel: pRel, ed: pEd, eq: pEq };
     const tabBtns = {};
     const tabBar = el('div', { class: 'adm-tabs', role: 'tablist' });
-    for (const [id, rotulo] of [['bloq', 'Bloqueios'], ['ag', 'Agendamentos'], ['rel', 'Relatórios'], ['eq', 'Equipe e acessos']]) {
+    for (const [id, rotulo] of [['bloq', 'Bloqueios'], ['ag', 'Agendamentos'], ['rel', 'Relatórios'], ['ed', 'Edições'], ['eq', 'Equipe e acessos']]) {
       tabBtns[id] = el('button', {
         class: 'adm-tab', type: 'button', role: 'tab', 'aria-selected': 'false', text: rotulo
       });
@@ -418,6 +473,7 @@
       if (id === 'bloq') renderBloq();
       else if (id === 'ag') carregarAg();
       else if (id === 'rel' && !rel) gerarRel();
+      else if (id === 'ed' && !edicoes) carregarEd();
     }
 
     const btnFechar = el('button', { class: 'btn', type: 'button', text: 'Fechar' });
@@ -425,7 +481,7 @@
 
     dlg.append(
       el('div', { class: 'dh' }, el('h2', { id: 'admTitulo', text: 'Administração da agenda' })),
-      el('div', { class: 'db' }, tabBar, pBloq, pAg, pRel, pEq),
+      el('div', { class: 'db' }, tabBar, pBloq, pAg, pRel, pEd, pEq),
       el('div', { class: 'acoes' }, btnFechar));
     document.body.append(dlg);
 
