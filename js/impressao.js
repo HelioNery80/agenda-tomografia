@@ -33,7 +33,7 @@
 
   // Monta as linhas da tabela de um dia. agendados: slots com status 'booked' do dia.
   function montarLinhas(dt, agendados, livres) {
-    const linhaAg = s => [s.time || '', s.paciente || '', s.exame || '', s.solicitante || '', s.executor || '', ({ a_confirmar: 'A confirmar', confirmado: 'Confirmado', compareceu: 'Compareceu', faltou: 'Faltou' })[s.situacao] || 'A confirmar', s.telefone || '', s.obs || ''];
+    const linhaAg = s => [s.time || '', s.paciente || '', s.exame || '', s.solicitante || '', s.executor || '', ({ a_confirmar: 'A confirmar', confirmado: 'Confirmado', chegou: 'Chegou', pronto: 'Pronto', finalizado: 'Finalizado', compareceu: 'Compareceu', faltou: 'Faltou' })[s.situacao] || 'A confirmar', s.telefone || '', s.obs || ''];
     const ds = dt instanceof Date ? App.util.ymd(dt) : dt;
     const motivo = t => App.isBloqueado(ds, t) || null;
     const motivosDia = App.horarios.map(t => motivo(t));

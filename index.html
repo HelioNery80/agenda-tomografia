@@ -24,6 +24,7 @@ html.escuro .bar .vis button[aria-pressed="true"]{background:#4fb6bd;color:#0418
 html.escuro .c.b{box-shadow:inset 0 0 0 1px #2f6d73}
 html.escuro .c.b.faltou{background:#4a2321;box-shadow:inset 0 0 0 1px #7a3a35}
 html.escuro .c.b.compareceu{background:#1d3d2b;box-shadow:inset 0 0 0 1px #2f6b48}
+html.escuro .c.b.chegou{background:#13363b;box-shadow:inset 0 0 0 1px #2f6d73}html.escuro .c.b.pronto{background:#3d2a14;box-shadow:inset 0 0 0 1px #7a5328}html.escuro .c.b.finalizado{background:#23292f;box-shadow:inset 0 0 0 1px #48525c}
 html.escuro .c.p,html.escuro .c.bl{color:#b8c2c6}
 html.escuro .dh{background:#0b5d63}
 html.escuro .acoes .pri,html.escuro .btn.pri{background:#4fb6bd;border-color:#4fb6bd;color:#04181c}
@@ -81,8 +82,8 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 .c.b .s{font-weight:600}
 .c .t{display:flex;align-items:center;justify-content:space-between;gap:4px}
 .st{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;line-height:1.5;white-space:nowrap}
-.st-a_confirmar{background:#fff1d6;color:#7a5200}.st-confirmado{background:#dbeafe;color:#1e3a8a}.st-compareceu{background:#d9f5e3;color:#14532d}.st-faltou{background:#fde2e1;color:#8f1d16}
-.c.b.faltou{background:#fbe3e1;box-shadow:inset 0 0 0 1px #e8a39d}.c.b.compareceu{background:#dcf3e5;box-shadow:inset 0 0 0 1px #9fd3b2}
+.st-a_confirmar{background:#fff1d6;color:#7a5200}.st-confirmado{background:#dbeafe;color:#1e3a8a}.st-compareceu{background:#d9f5e3;color:#14532d}.st-faltou{background:#fde2e1;color:#8f1d16}.st-chegou{background:#d6f1f5;color:#0b4f59}.st-pronto{background:#ffe6cc;color:#8a3c00}.st-finalizado{background:#e3e8ee;color:#1f2937}
+.c.b.faltou{background:#fbe3e1;box-shadow:inset 0 0 0 1px #e8a39d}.c.b.compareceu{background:#dcf3e5;box-shadow:inset 0 0 0 1px #9fd3b2}.c.b.chegou{background:#dff4f7;box-shadow:inset 0 0 0 1px #8fd0da}.c.b.pronto{background:#ffefdc;box-shadow:inset 0 0 0 1px #f2b77a}.c.b.finalizado{background:#e9edf1;box-shadow:inset 0 0 0 1px #b6c0cb}
 .sit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sit b{width:100%;font-size:14px}
 .ex-tit{margin:0 0 6px;font-size:14px;font-weight:600}.ex-tit span{font-weight:400;color:var(--mut)}
@@ -96,6 +97,7 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 @media(max-width:600px){.grade .st{font-size:0;padding:0;width:9px;height:9px}}
 .sit button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:transparent;font-weight:600}
 .sit button[aria-pressed="true"]{border-color:transparent}
+.sit button.st-chegou[aria-pressed="true"]{background:#0b5d63;color:#fff}.sit button.st-pronto[aria-pressed="true"]{background:#b45309;color:#fff}.sit button.st-finalizado[aria-pressed="true"]{background:#374151;color:#fff}
 .sit button.st-a_confirmar[aria-pressed="true"]{background:#fff1d6;color:#7a5200}.sit button.st-confirmado[aria-pressed="true"]{background:#1e3a8a;color:#fff}.sit button.st-compareceu[aria-pressed="true"]{background:#1f6b45;color:#fff}.sit button.st-faltou[aria-pressed="true"]{background:#8f1d16;color:#fff}
 .c.h{background:var(--hold);color:var(--ink)}
 .c.m{background:var(--hold);color:var(--ink);outline:2px dashed var(--holdk)}
@@ -253,7 +255,7 @@ body.travado>header,body.travado>main{visibility:hidden}
   <span class="leg"><i style="background:var(--hold)"></i>Em reserva</span>
   <span class="leg"><i style="background:var(--busy)"></i>Agendado</span>
   <span class="leg"><i class="sw-bl"></i>Bloqueado</span>
-  <span class="leg"><span class="st st-a_confirmar">A confirmar</span><span class="st st-confirmado">Confirmado</span><span class="st st-compareceu">Compareceu</span><span class="st st-faltou">Faltou</span></span>
+  <span class="leg"><span class="st st-a_confirmar">A confirmar</span><span class="st st-confirmado">Confirmado</span><span class="st st-chegou">Chegou</span><span class="st st-pronto">Pronto</span><span class="st st-finalizado">Finalizado</span><span class="st st-compareceu">Compareceu</span><span class="st st-faltou">Faltou</span></span>
  </div>
  <div id="vista"></div>
 </main>
@@ -303,12 +305,12 @@ body.travado>header,body.travado>main{visibility:hidden}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="config.js?v=2"></script>
 <script src="js/supabase-adapter.js"></script>
-<script src="js/core.js?v=4"></script>
+<script src="js/core.js?v=5"></script>
 <script src="js/auth.js"></script>
 <script src="js/auth-supabase.js"></script>
 <script src="js/anexos.js?v=2"></script>
 <script src="js/copiar.js?v=1"></script>
-<script src="js/impressao.js"></script>
-<script src="js/admin.js"></script>
+<script src="js/impressao.js?v=2"></script>
+<script src="js/admin.js?v=2"></script>
 </body>
 </html>

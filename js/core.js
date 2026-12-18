@@ -67,7 +67,7 @@ window.App = {
     return new Date(x.getFullYear(), x.getMonth(), x.getDate(), hh, mm) < agora;
   };
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const SIT = { a_confirmar: 'A confirmar', confirmado: 'Confirmado', compareceu: 'Compareceu', faltou: 'Faltou' };
+  const SIT = { a_confirmar: 'A confirmar', confirmado: 'Confirmado', chegou: 'Chegou', pronto: 'Pronto', finalizado: 'Finalizado', compareceu: 'Compareceu', faltou: 'Faltou' };
   const sitDe = d => (d && SIT[d.situacao]) ? d.situacao : 'a_confirmar';
   App.SITUACOES = SIT;
   App.util && (App.util.sitDe = sitDe);
@@ -162,7 +162,7 @@ window.App = {
     if (st === 'ag') {
       tipo = 'ag'; cls += ' b';
       const st0 = sitDe(doc);
-      if (st0 === 'faltou' || st0 === 'compareceu') cls += ' ' + st0;
+      if (st0 !== 'a_confirmar' && st0 !== 'confirmado') cls += ' ' + st0;
       lin = esc(doc.paciente) + ' · ' + esc(doc.exame);
       lab = 'agendado: ' + esc(doc.paciente) + ', ' + SIT[st0];
       selo = `<span class="st st-${st0}">${SIT[st0]}</span>`;

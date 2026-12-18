@@ -279,7 +279,9 @@
         el('p', { text: 'Os dados de pacientes são visíveis para todos com acesso à agenda.' })));
 
     // ===== Aba 4: Relatórios =====
-    const SITN = { a_confirmar: 'A confirmar', confirmado: 'Confirmado', compareceu: 'Compareceu', faltou: 'Faltou' };
+    const SITN = { a_confirmar: 'A confirmar', confirmado: 'Confirmado', chegou: 'Chegou', pronto: 'Pronto', finalizado: 'Finalizado', compareceu: 'Compareceu', faltou: 'Faltou' };
+    const SITL = ['a_confirmar','confirmado','chegou','pronto','finalizado','compareceu','faltou'];
+    const SITP = { a_confirmar: 'A confirmar', confirmado: 'Confirmados', chegou: 'Chegaram', pronto: 'Prontos', finalizado: 'Finalizados', compareceu: 'Compareceram', faltou: 'Faltaram' };
     const sitDe = (d) => (d && SITN[d.situacao]) ? d.situacao : 'a_confirmar';
     const agora0 = new Date();
     const inDe = el('input', { type: 'date', value: App.util.ymd(new Date(agora0.getFullYear(), agora0.getMonth(), 1)) });
@@ -321,9 +323,9 @@
 
     function calcRel() {
       const { ags, canc } = rel;
-      const tot = { a_confirmar: 0, confirmado: 0, compareceu: 0, faltou: 0 };
+      const tot = Object.fromEntries(SITL.map((x) => [x, 0]));
       const porU = new Map();
-      const u = (nome) => { const k = nome || 'Sem nome'; if (!porU.has(k)) porU.set(k, { nome: k, ag: 0, a_confirmar: 0, confirmado: 0, compareceu: 0, faltou: 0, canc: 0 }); return porU.get(k); };
+      const u = (nome) => { const k = nome || 'Sem nome'; if (!porU.has(k)) porU.set(k, Object.assign({ nome: k, ag: 0, canc: 0 }, Object.fromEntries(SITL.map((x) => [x, 0])))); return porU.get(k); };
       for (const d of ags) { const st = sitDe(d); tot[st]++; const x = u(d.operador); x.ag++; x[st]++; }
       for (const c of canc) { u(c.operador).ag++; u(c.canceladoPor).canc++; }
       const usuarios = [...porU.values()].sort((a, b) => b.ag - a.ag || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -339,10 +341,7 @@
       const pct = (n) => c.ativos ? ` (${Math.round(n * 100 / c.ativos)}%)` : '';
       corpoR.append(el('div', { class: 'rel-cards' },
         card(c.feitos, 'agendamentos feitos'),
-        card(c.tot.a_confirmar, 'a confirmar' + pct(c.tot.a_confirmar)),
-        card(c.tot.confirmado, 'confirmados' + pct(c.tot.confirmado)),
-        card(c.tot.compareceu, 'compareceram' + pct(c.tot.compareceu)),
-        card(c.tot.faltou, 'faltaram' + pct(c.tot.faltou)),
+        ...SITL.map((x) => card(c.tot[x], SITP[x].toLowerCase() + pct(c.tot[x]))),
         card(c.canc, 'cancelados')));
       corpoR.append(el('p', { class: 'adm-tot', text: `De ${brData(rel.de)} a ${brData(rel.ate)}. Percentuais sobre os ${c.ativos} agendamentos não cancelados. Cancelamentos passaram a ser registrados a partir de 18/12/2026.` }));
 
@@ -350,10 +349,10 @@
       const tb = el('tbody');
       for (const x of c.usuarios) tb.append(el('tr', null, td(x.nome),
         el('td', null, el('div', { style: 'display:flex;align-items:center;gap:8px' }, el('b', { text: String(x.ag) }), el('div', { class: 'rel-barra', style: `width:${Math.round(x.ag * 90 / max)}px` }))),
-        td(x.a_confirmar), td(x.confirmado), td(x.compareceu), td(x.faltou), td(x.canc)));
+        ...SITL.map((s) => td(x[s])), td(x.canc)));
       corpoR.append(el('h3', { text: 'Agendamentos por usuário' }),
         c.usuarios.length ? el('div', { class: 'adm-wrap' }, el('table', { class: 'adm-tbl' },
-          el('thead', null, el('tr', null, th('Usuário'), th('Agendou'), th('A confirmar'), th('Confirmados'), th('Compareceram'), th('Faltaram'), th('Cancelou'))), tb))
+          el('thead', null, el('tr', null, th('Usuário'), th('Agendou'), ...SITL.map((s) => th(SITP[s])), th('Cancelou'))), tb))
           : el('p', { class: 'adm-vazio', text: 'Nenhum agendamento no período.' }));
 
       const lista = (titulo, itens, cols) => {
@@ -377,10 +376,10 @@
       const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
       doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Relatório da agenda de tomografia', 14, 18);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.text(`Período: ${brData(rel.de)} a ${brData(rel.ate)}`, 14, 25);
-      doc.autoTable({ startY: 31, head: [['Agendamentos feitos', 'A confirmar', 'Confirmados', 'Compareceram', 'Faltaram', 'Cancelados']],
-        body: [[c.feitos, c.tot.a_confirmar, c.tot.confirmado, c.tot.compareceu, c.tot.faltou, c.canc]], headStyles: { fillColor: [11, 93, 99] }, styles: { fontSize: 10 } });
-      doc.autoTable({ startY: doc.lastAutoTable.finalY + 8, head: [['Usuário', 'Agendou', 'A confirmar', 'Confirmados', 'Compareceram', 'Faltaram', 'Cancelou']],
-        body: c.usuarios.map((x) => [x.nome, x.ag, x.a_confirmar, x.confirmado, x.compareceu, x.faltou, x.canc]), headStyles: { fillColor: [11, 93, 99] }, styles: { fontSize: 9 } });
+      doc.autoTable({ startY: 31, head: [['Feitos', ...SITL.map((s) => SITP[s]), 'Cancelados']],
+        body: [[c.feitos, ...SITL.map((s) => c.tot[s]), c.canc]], headStyles: { fillColor: [11, 93, 99] }, styles: { fontSize: 10 } });
+      doc.autoTable({ startY: doc.lastAutoTable.finalY + 8, head: [['Usuário', 'Agendou', ...SITL.map((s) => SITP[s]), 'Cancelou']],
+        body: c.usuarios.map((x) => [x.nome, x.ag, ...SITL.map((s) => x[s]), x.canc]), headStyles: { fillColor: [11, 93, 99] }, styles: { fontSize: 9 } });
       const sec = (t, itens, extra) => {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
         let y = doc.lastAutoTable.finalY + 10; if (y > 270) { doc.addPage(); y = 18; }
