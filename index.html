@@ -86,6 +86,18 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 .c.b.faltou{background:#fbe3e1;box-shadow:inset 0 0 0 1px #e8a39d}.c.b.compareceu{background:#dcf3e5;box-shadow:inset 0 0 0 1px #9fd3b2}.c.b.chegou{background:#dff4f7;box-shadow:inset 0 0 0 1px #8fd0da}.c.b.pronto{background:#ffefdc;box-shadow:inset 0 0 0 1px #f2b77a}.c.b.finalizado{background:#e9edf1;box-shadow:inset 0 0 0 1px #b6c0cb}
 .sit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sit b{width:100%;font-size:14px}
+.obsv{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.obsv label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.obsv textarea{min-height:80px;resize:vertical}
+.obsv .obs-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.obsv .obs-acoes button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--teal);background:var(--teal);color:#fff;font-weight:600}
+.obsv .obs-acoes button:disabled{opacity:.5;cursor:default}
+.obsv .obs-acoes small{color:var(--mut);font-size:13px}
+.obsv details{font-size:13px}.obsv summary{cursor:pointer;font-weight:600;padding:4px 0}
+.obsv ol{margin:6px 0 0;padding-left:18px;display:grid;gap:8px}
+.obsv li span{display:block;color:var(--mut)}
+.obsv li q{display:block;white-space:pre-wrap;overflow-wrap:anywhere;quotes:none}
+html.escuro .obsv .obs-acoes button{background:#4fb6bd;border-color:#4fb6bd;color:#04181c}
 .ex-tit{margin:0 0 6px;font-size:14px;font-weight:600}.ex-tit span{font-weight:400;color:var(--mut)}
 .ex-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:190px;overflow:auto;padding:2px}
 .ex{display:flex!important;flex-direction:column;gap:2px;align-items:flex-start;padding:6px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:14px;font-weight:400!important;background:var(--free)}
@@ -294,7 +306,7 @@ body.travado>header,body.travado>main{visibility:hidden}
 
 <dialog id="dlgVer">
  <div class="dh"><h2 id="verPac"></h2><p id="verQuando"></p></div>
- <div class="db"><div class="sit" id="sitVer"></div><dl id="verDl"></dl><div id="anexosVer"></div><p class="err" id="erroVer"></p></div>
+ <div class="db"><div class="sit" id="sitVer"></div><dl id="verDl"></dl><div id="obsVer" class="obsv"></div><div id="anexosVer"></div><p class="err" id="erroVer"></p></div>
  <div class="acoes">
   <button type="button" class="del" id="cancelar">Cancelar agendamento</button>
   <button type="button" class="pri" id="fechar">Fechar</button>
@@ -307,7 +319,7 @@ body.travado>header,body.travado>main{visibility:hidden}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="config.js?v=2"></script>
 <script src="js/supabase-adapter.js"></script>
-<script src="js/core.js?v=5"></script>
+<script src="js/core.js?v=6"></script>
 <script src="js/auth.js"></script>
 <script src="js/auth-supabase.js"></script>
 <script src="js/anexos.js?v=2"></script>

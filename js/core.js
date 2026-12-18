@@ -526,11 +526,11 @@ window.App = {
       ['Médico solicitante', doc.solicitante || '—'],
       ['Médico executor', doc.executor || '—'],
       ['Telefone', doc.telefone || '—'],
-      ['Observações', doc.obs || '—'],
       ['Agendado por', doc.operador || '—'],
       ['Em', doc.criadoEm ? new Date(doc.criadoEm).toLocaleString('pt-BR') : '—']
     ];
     desenharSituacao(k, doc);
+    desenharObs(k, doc);
     $('verDl').innerHTML = linhas.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
     $('erroVer').textContent = '';
     const c = $('cancelar');
@@ -540,6 +540,42 @@ window.App = {
     c.hidden = !pode('cancelar');
     if (!$('dlgVer').open) $('dlgVer').showModal();
     App.emit('details-open', { container: $('anexosVer'), key: k, doc });
+  }
+
+  // Observação editável, com histórico de quem alterou e o que mudou
+  function desenharObs(k, doc) {
+    const box = $('obsVer'), pd = pode('agendar') || pode('anexar');
+    const hist = Array.isArray(doc.obsHistorico) ? doc.obsHistorico : [];
+    const quando = t => t ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    box.innerHTML = `<label>Observações<textarea id="obsEdit" maxlength="1000"${pd ? '' : ' readonly'}></textarea></label>` +
+      (pd ? `<div class="obs-acoes"><button type="button" id="obsSalvar" disabled>Salvar observação</button><small id="obsMsg"></small></div>` : '') +
+      (hist.length ? `<details><summary>Alterações da observação (${hist.length})</summary><ol>${hist.slice().reverse().map(h =>
+        `<li><span>${esc(quando(h.em))} · ${esc(h.por || 'alguém')}</span><q><b>Antes:</b> ${esc(h.de || '(vazio)')}</q><q><b>Depois:</b> ${esc(h.para || '(vazio)')}</q></li>`).join('')}</ol></details>` : '');
+    const ta = $('obsEdit');
+    ta.value = doc.obs || '';
+    if (!pd) return;
+    const b = $('obsSalvar');
+    ta.addEventListener('input', () => { b.disabled = ta.value.trim() === (doc.obs || '').trim(); $('obsMsg').textContent = b.disabled ? '' : 'Alteração não salva'; });
+    b.addEventListener('click', async () => {
+      const novo = ta.value.trim();
+      b.disabled = true; $('obsMsg').textContent = 'Salvando…';
+      try {
+        const ref = App.db.collection('slots').doc(k);
+        const s0 = await ref.get();
+        if (!s0.exists || s0.data().status !== 'booked') { $('obsMsg').textContent = 'Este agendamento não existe mais.'; return; }
+        const atualDoc = s0.data(), antigo = atualDoc.obs || '';
+        if (novo === antigo.trim()) { $('obsMsg').textContent = 'Nada mudou.'; return; }
+        const h = (Array.isArray(atualDoc.obsHistorico) ? atualDoc.obsHistorico : []).concat([{
+          em: Date.now(), por: operador(), login: (App.sessao && App.sessao.login) || '', de: antigo, para: novo
+        }]).slice(-50);
+        await ref.update({ obs: novo, obsHistorico: h, obsEditadoPor: operador(), obsEditadoEm: Date.now() });
+        toast('Observação salva.');
+        desenharObs(k, Object.assign({}, atualDoc, { obs: novo, obsHistorico: h }));
+      } catch (e) {
+        $('obsMsg').textContent = 'Não foi possível salvar. Tente de novo.';
+        b.disabled = false;
+      }
+    });
   }
 
   function desenharSituacao(k, doc) {
