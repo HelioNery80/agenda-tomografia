@@ -85,6 +85,12 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 .c.b.faltou{background:#fbe3e1;box-shadow:inset 0 0 0 1px #e8a39d}.c.b.compareceu{background:#dcf3e5;box-shadow:inset 0 0 0 1px #9fd3b2}
 .sit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sit b{width:100%;font-size:14px}
+.ex-tit{margin:0 0 6px;font-size:14px;font-weight:600}.ex-tit span{font-weight:400;color:var(--mut)}
+.ex-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:190px;overflow:auto;padding:2px}
+.ex{display:flex!important;flex-direction:column;gap:2px;align-items:flex-start;padding:6px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:14px;font-weight:400!important;background:var(--free)}
+.ex input{width:18px;height:18px;min-height:0!important;padding:0!important;margin:0;accent-color:var(--teal)}
+.ex b{font-size:15px}.ex small{font-size:11px;color:var(--mut);line-height:1.2}
+.ex.on{background:var(--busy);border-color:var(--teal)}.ex.off{background:var(--past);cursor:not-allowed;opacity:.75}
 @media(max-width:600px){.grade .st{font-size:0;padding:0;width:9px;height:9px}}
 .sit button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:transparent;font-weight:600}
 .sit button[aria-pressed="true"]{border-color:transparent}
@@ -255,6 +261,7 @@ body.travado>header,body.travado>main{visibility:hidden}
   <div class="dh"><h2>Novo agendamento</h2><p id="novoQuando"></p></div>
   <div class="db">
    <p class="cont" id="contagem"></p>
+   <div id="extras" class="extras"></div>
    <label>Paciente <input id="paciente" required maxlength="120" autocomplete="off"></label>
    <label>Exame
     <select id="exame">
@@ -294,7 +301,7 @@ body.travado>header,body.travado>main{visibility:hidden}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="config.js?v=2"></script>
 <script src="js/supabase-adapter.js"></script>
-<script src="js/core.js"></script>
+<script src="js/core.js?v=3"></script>
 <script src="js/auth.js"></script>
 <script src="js/auth-supabase.js"></script>
 <script src="js/anexos.js"></script>

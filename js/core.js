@@ -348,7 +348,78 @@ window.App = {
     }
   }
 
+  // Horários extras marcados no mesmo agendamento (chave -> { d, h, ate })
+  const extras = new Map();
+  const ocupandoExtra = new Set();
+
+  async function segurar(k, d, h) {
+    const ref = App.db.collection('slots').doc(k);
+    if (App.isBloqueado(d, h)) return { ok: false, msg: 'bloqueado' };
+    if (!await trava(ref)) { let c0 = null; try { const s0 = await ref.get(); c0 = s0.exists ? s0.data() : null; } catch (e) {} return { ok: false, msg: (c0 && c0.operador ? c0.operador + ' está agendando' : 'ocupado agora') }; }
+    const s = await ref.get(), cur = s.exists ? s.data() : null, e = estado(cur);
+    if (e === 'res') return { ok: false, msg: (cur.operador || 'Outra pessoa') + ' está agendando' };
+    if (e === 'ag') return { ok: false, msg: 'já agendado' };
+    const ate = Date.now() + HOLD;
+    await ref.set({ date: d, time: h, status: 'hold', holdBy: tab, holdUntil: ate, operador: operador() });
+    return { ok: true, ate };
+  }
+
+  async function liberar(k) {
+    try {
+      const ref = App.db.collection('slots').doc(k);
+      const s = await ref.get(), c = s.exists ? s.data() : null;
+      if (c && c.status === 'hold' && c.holdBy === tab) await ref.delete();
+    } catch (e) {}
+  }
+
+  function desenharExtras() {
+    const box = $('extras');
+    if (!box) return;
+    if (!atual) { box.innerHTML = ''; return; }
+    const agora = new Date();
+    const seguintes = App.horarios.filter(h => h > atual.h);
+    const itens = seguintes.map(h => {
+      const k = chave(atual.d, h), doc = App.slots.get(k), st = estado(doc), bl = App.isBloqueado(atual.d, h);
+      const marcado = extras.has(k);
+      let obs = '', dis = false;
+      if (ocupandoExtra.has(k)) { obs = 'reservando…'; dis = true; }
+      else if (marcado) obs = 'reservado para você';
+      else if (ehPassado(atual.d, h, agora)) { obs = 'passou'; dis = true; }
+      else if (bl) { obs = 'bloqueado'; dis = true; }
+      else if (st === 'ag') { obs = 'agendado'; dis = true; }
+      else if (st === 'res') { obs = esc(doc.operador || 'outra pessoa') + ' agendando'; dis = true; }
+      else if (st === 'meu') { obs = 'reservado por você em outra janela'; dis = true; }
+      return `<label class="ex${marcado ? ' on' : ''}${dis && !marcado ? ' off' : ''}"><input type="checkbox" data-k="${k}" data-h="${h}"${marcado ? ' checked' : ''}${dis && !marcado ? ' disabled' : ''}><b>${h}</b>${obs ? `<small>${obs}</small>` : ''}</label>`;
+    }).join('');
+    const n = extras.size;
+    box.innerHTML = seguintes.length
+      ? `<p class="ex-tit">Agendar mais horários para este paciente neste dia${n ? ` <span>(${n + 1} horários no total)</span>` : ''}</p><div class="ex-grade">${itens}</div>`
+      : '';
+  }
+
+  $('extras').addEventListener('change', async ev => {
+    const cb = ev.target.closest('input[type=checkbox][data-k]');
+    if (!cb || !atual) return;
+    const k = cb.dataset.k, h = cb.dataset.h, d = atual.d;
+    if (cb.checked) {
+      if (!pode('agendar')) { cb.checked = false; return; }
+      ocupandoExtra.add(k); desenharExtras();
+      try {
+        const r = await segurar(k, d, h);
+        if (r.ok && atual && atual.d === d) extras.set(k, { d, h, ate: r.ate });
+        else { if (r.ok) liberar(k); toast(h + ': ' + r.msg + '.'); }
+      } catch (e) { toast('Não foi possível reservar ' + h + '.'); }
+      finally { ocupandoExtra.delete(k); desenharExtras(); }
+    } else {
+      extras.delete(k);
+      desenharExtras();
+      liberar(k);
+    }
+  });
+  App.on('data', () => { if (atual) desenharExtras(); });
+
   function abrirNovo(k, d, h, ate) {
+    if (!atual || atual.k !== k) extras.clear();
     atual = { k, d, h, ate };
     $('novoQuando').textContent = quandoTxt(d, h);
     $('erroNovo').textContent = '';
@@ -362,6 +433,7 @@ window.App = {
     tick();
     clearInterval(timerCont);
     timerCont = setInterval(tick, 1000);
+    desenharExtras();
     if (!$('dlgNovo').open) $('dlgNovo').showModal();
     $('paciente').focus();
     App.emit('form-open', { container: $('anexosNovo'), key: k, date: d, time: h });
@@ -369,17 +441,16 @@ window.App = {
 
   async function soltar() {
     const a = atual;
+    const ex = [...extras.keys()];
     atual = null;
+    extras.clear();
+    desenharExtras();
     clearInterval(timerCont);
     if ($('dlgNovo').open) $('dlgNovo').close();
     App.emit('form-close');
-    if (!a || !App.db) return;
-    try {
-      const ref = App.db.collection('slots').doc(a.k);
-      const s = await ref.get();
-      const c = s.exists ? s.data() : null;
-      if (c && c.status === 'hold' && c.holdBy === tab) await ref.delete();
-    } catch (e) {}
+    if (!App.db) return;
+    for (const k of ex) liberar(k);
+    if (a) liberar(a.k);
   }
 
   $('fNovo').addEventListener('submit', async ev => {
@@ -392,28 +463,43 @@ window.App = {
     btn.disabled = true;
     $('erroNovo').textContent = '';
     try {
-      if (App.isBloqueado(a.d, a.h)) { $('erroNovo').textContent = 'Este horário foi bloqueado pela administração.'; return; }
-      const ref = App.db.collection('slots').doc(a.k);
-      if (!await trava(ref)) { $('erroNovo').textContent = 'Horário ocupado no momento; tente de novo.'; return; }
-      const s = await ref.get(), c = s.exists ? s.data() : null, e = estado(c);
-      if (e === 'res' || e === 'ag') { $('erroNovo').textContent = (c.operador || 'Outra pessoa') + ' pegou este horário primeiro. Escolha outro.'; return; }
-      if (App.isBloqueado(a.d, a.h)) { $('erroNovo').textContent = 'Este horário foi bloqueado pela administração.'; return; }
-      const doc = {
-        date: a.d, time: a.h, status: 'booked', paciente: pac,
+      const alvos = [{ k: a.k, d: a.d, h: a.h }].concat([...extras.entries()].map(([k, x]) => ({ k, d: x.d, h: x.h })))
+        .sort((x, y) => x.h.localeCompare(y.h));
+      const horas = alvos.map(x => x.h);
+      const base = {
+        status: 'booked', paciente: pac,
         exame: $('exame').value, telefone: $('telefone').value.trim(), obs: $('obs').value.trim(),
         solicitante: $('solicitante').value.trim(), executor: $('executor').value.trim(),
         situacao: SIT[$('situacao').value] ? $('situacao').value : 'a_confirmar',
         operador: operador(), operadorLogin: (App.sessao && App.sessao.login) || '', criadoEm: Date.now()
       };
-      for (const f of App.extraCampos) Object.assign(doc, f() || {});
-      for (const key of Object.keys(doc)) if (doc[key] === undefined) delete doc[key];
-      await ref.set(doc);
-      toast('Agendado: ' + pac + ' — ' + quandoTxt(a.d, a.h));
+      if (alvos.length > 1) { base.grupo = a.k; base.horarios = horas; }
+      for (const f of App.extraCampos) Object.assign(base, f() || {});
+      for (const key of Object.keys(base)) if (base[key] === undefined) delete base[key];
+      const feitos = [], falhas = [];
+      for (const x of alvos) {
+        try {
+          if (App.isBloqueado(x.d, x.h)) { falhas.push(x.h + ' (bloqueado)'); continue; }
+          const ref = App.db.collection('slots').doc(x.k);
+          if (!await trava(ref)) { falhas.push(x.h + ' (ocupado)'); continue; }
+          const s = await ref.get(), c = s.exists ? s.data() : null, e = estado(c);
+          if (e === 'res' || e === 'ag') { falhas.push(x.h + ' (' + ((c && c.operador) || 'outra pessoa') + ' pegou antes)'); continue; }
+          await ref.set(Object.assign({ date: x.d, time: x.h }, base));
+          feitos.push(x.h);
+          extras.delete(x.k);
+        } catch (e) { falhas.push(x.h); }
+      }
+      if (!feitos.length) { $('erroNovo').textContent = 'Nenhum horário foi agendado: ' + falhas.join(', ') + '. Escolha outro.'; return; }
+      toast('Agendado: ' + pac + ' — ' + quandoTxt(a.d, feitos[0]) + (feitos.length > 1 ? ' (' + feitos.join(', ') + ')' : '') + (falhas.length ? '. Não foi possível: ' + falhas.join(', ') : ''));
+      const sobra = [...extras.keys()];
       atual = null;
+      extras.clear();
       clearInterval(timerCont);
       $('fNovo').reset();
+      desenharExtras();
       $('dlgNovo').close();
       App.emit('form-close');
+      for (const k of sobra) liberar(k);
     } catch (e) {
       $('erroNovo').textContent = 'Não foi possível salvar. Tente de novo.';
     } finally {
@@ -557,7 +643,7 @@ window.App = {
     if (b && !b.disabled) clicar(b);
   });
 
-  addEventListener('pagehide', () => { if (atual) soltar(); });
+  addEventListener('pagehide', () => { if (atual || extras.size) soltar(); });
   setInterval(render, 30000);
 
   // Inicialização
