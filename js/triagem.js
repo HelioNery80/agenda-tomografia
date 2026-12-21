@@ -1,6 +1,6 @@
 /* Triagem (checklist) do paciente: quadro lateral no "Novo agendamento" e
    editável nos detalhes do agendamento. Grava em slots/{chave}.triagem:
-   { alergiaContraste, diabetes, alergiaAlimentar, contrastadoAntes, oncologico,
+   { alergiaContraste, diabetes, metformina, gravidez, alergiaAlimentar, contrastadoAntes, oncologico,
      hipertensao, controlado, controladoQual, guia } — valores 'sim' | 'nao' | ... | '' */
 (function () {
   const App = window.App;
@@ -12,7 +12,9 @@
   // alerta: respostas que pedem atenção (ficam destacadas)
   const PERGUNTAS = [
     { c: 'alergiaContraste', t: 'Teve alergia a contraste iodado em algum exame anterior?', ops: SN, alerta: ['sim'] },
-    { c: 'diabetes', t: 'Faz uso de metformina ou é diabético?', ops: [['nao', 'Não'], ['diabetico', 'É diabético'], ['metformina', 'Usa metformina']], alerta: ['diabetico', 'metformina'] },
+    { c: 'diabetes', t: 'É diabético?', ops: SN, alerta: ['sim'] },
+    { c: 'metformina', t: 'Faz uso de metformina?', ops: SN, alerta: ['sim'] },
+    { c: 'gravidez', t: 'Há possível suspeita de gravidez?', ops: SN, alerta: ['sim'] },
     { c: 'alergiaAlimentar', t: 'Tem alergia a algum alimento ou a frutos do mar?', ops: SN, alerta: ['sim'] },
     { c: 'contrastadoAntes', t: 'Já realizou algum exame contrastado?', ops: SN },
     { c: 'oncologico', t: 'É exame oncológico?', ops: SN },
@@ -24,6 +26,10 @@
 
   const limpa = t => {
     const o = {};
+    // agendamentos antigos: diabetes e metformina eram uma pergunta só
+    if (t && (t.diabetes === 'diabetico' || t.diabetes === 'metformina')) {
+      t = Object.assign({}, t, t.diabetes === 'metformina' ? { diabetes: '', metformina: t.metformina || 'sim' } : { diabetes: 'sim' });
+    }
     for (const p of PERGUNTAS) {
       const v = t && t[p.c];
       o[p.c] = p.ops.some(([x]) => x === v) ? v : '';
