@@ -70,6 +70,11 @@ window.App = {
   const SIT = { a_confirmar: 'A confirmar', confirmado: 'Confirmado', chegou: 'Chegou', pronto: 'Pronto', finalizado: 'Finalizado', compareceu: 'Compareceu', faltou: 'Faltou' };
   const sitDe = d => (d && SIT[d.situacao]) ? d.situacao : 'a_confirmar';
   App.SITUACOES = SIT;
+  // Marca à parte (não é uma situação): paciente transferido para o Unimed 24 horas
+  const TU_TXT = 'Transferido para Unimed 24h';
+  const TU_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2 8h9M8 4.5 11.5 8 8 11.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 3v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const iconeTU = (doc, extra) => doc && doc.transfUnimed ? `<span class="tu${extra ? ' ' + extra : ''}" title="${TU_TXT}">${TU_SVG}U24h</span>` : '';
+  App.iconeTU = iconeTU;
   App.util && (App.util.sitDe = sitDe);
 
   function estado(d) {
@@ -154,7 +159,7 @@ window.App = {
   function chipsEncaixe(d, h) {
     return encaixesDe(d).filter(([, v]) => casaDe(v.time) === h).map(([k, v]) => {
       const st0 = sitDe(v);
-      return `<button type="button" class="enc st-b-${st0}" data-ek="${esc(k)}" aria-label="Encaixe às ${esc(v.time)}: ${esc(v.paciente)}, ${SIT[st0]}"><b>Encaixe ${esc(v.time)}</b> ${esc(v.paciente)} · ${esc(v.exame)} <span class="st st-${st0}">${SIT[st0]}</span></button>`;
+      return `<button type="button" class="enc st-b-${st0}" data-ek="${esc(k)}" aria-label="Encaixe às ${esc(v.time)}: ${esc(v.paciente)}, ${SIT[st0]}${v.transfUnimed ? ', ' + TU_TXT : ''}"><b>Encaixe ${esc(v.time)}</b> ${iconeTU(v)}${esc(v.paciente)} · ${esc(v.exame)} <span class="st st-${st0}">${SIT[st0]}</span></button>`;
     }).join('');
   }
 
@@ -179,9 +184,9 @@ window.App = {
       tipo = 'ag'; cls += ' b';
       const st0 = sitDe(doc);
       if (st0 !== 'a_confirmar' && st0 !== 'confirmado') cls += ' ' + st0;
-      lin = esc(doc.paciente) + ' · ' + esc(doc.exame);
-      lab = 'agendado: ' + esc(doc.paciente) + ', ' + SIT[st0];
-      selo = `<span class="st st-${st0}">${SIT[st0]}</span>`;
+      lin = iconeTU(doc) + esc(doc.paciente) + ' · ' + esc(doc.exame);
+      lab = 'agendado: ' + esc(doc.paciente) + ', ' + SIT[st0] + (doc.transfUnimed ? ', ' + TU_TXT : '');
+      selo = iconeTU(doc, 'tu-t') + `<span class="st st-${st0}">${SIT[st0]}</span>`;
     } else if (ehPassado(d, h, agora)) {
       tipo = 'p'; cls += ' p'; lin = '—'; lab = 'horário passado';
     } else if (bloq) {
@@ -543,6 +548,7 @@ window.App = {
       ['Em', doc.criadoEm ? new Date(doc.criadoEm).toLocaleString('pt-BR') : '—']
     ];
     desenharSituacao(k, doc);
+    desenharTU(k, doc);
     desenharObs(k, doc);
     $('verDl').innerHTML = linhas.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
     $('erroVer').textContent = '';
@@ -666,6 +672,38 @@ window.App = {
     } catch (err) {
       $('erroVer').textContent = 'Não foi possível mudar a situação.';
       desenharSituacao(verK, App.slots.get(verK) || {});
+    }
+  });
+
+  // Transferido para o Unimed 24h: botão liga/desliga, separado da situação
+  function desenharTU(k, doc) {
+    const on = !!doc.transfUnimed, pd = pode('agendar');
+    const quem = on && doc.transfUnimedPor ? ` — por ${esc(doc.transfUnimedPor)}${doc.transfUnimedEm ? ', ' + new Date(doc.transfUnimedEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}` : '';
+    $('tuVer').innerHTML = `<button type="button" id="tuBtn" aria-pressed="${on}"${pd ? '' : ' disabled'}><span class="tu">${TU_SVG}U24h</span> ${on ? 'Transferido para o Unimed 24 horas' : 'Marcar como transferido para o Unimed 24 horas'}</button>` +
+      `<small>${on ? 'Já foi passado para o outro sistema' + quem + '. Toque para desmarcar.' : 'Use depois de passar o agendamento para o software do Unimed 24 horas.'}</small>`;
+  }
+
+  $('tuVer').addEventListener('click', async e => {
+    const b = e.target.closest('#tuBtn');
+    if (!b || !verK || !pode('agendar')) return;
+    const ref = App.db.collection('slots').doc(verK);
+    $('erroVer').textContent = '';
+    b.disabled = true;
+    try {
+      const s = await ref.get();
+      if (!s.exists || s.data().status !== 'booked') { $('erroVer').textContent = 'Este agendamento não existe mais.'; return; }
+      const d0 = s.data(), v = !d0.transfUnimed, agoraT = Date.now();
+      const historico = (Array.isArray(d0.historico) ? d0.historico : []).concat([{ em: agoraT, por: operador(), login: (App.sessao && App.sessao.login) || '',
+        campos: [{ campo: 'transfUnimed', rotulo: 'Transferido Unimed 24h', de: d0.transfUnimed ? 'Sim' : 'Não', para: v ? 'Sim' : 'Não' }] }]).slice(-100);
+      const patch = { transfUnimed: v, transfUnimedEm: agoraT, transfUnimedPor: operador(), historico };
+      await ref.update(patch);
+      const novo = Object.assign({}, d0, patch);
+      desenharTU(verK, novo);
+      desenharObs(verK, novo);
+      toast(v ? 'Marcado: transferido para o Unimed 24h.' : 'Marca de transferência para o Unimed 24h retirada.');
+    } catch (err) {
+      $('erroVer').textContent = 'Não foi possível salvar a transferência.';
+      desenharTU(verK, App.slots.get(verK) || {});
     }
   });
 
