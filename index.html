@@ -173,6 +173,31 @@ button.mc:hover{outline:2px solid var(--teal)}
 <style>
 dialog{border:0;border-radius:12px;padding:0;width:min(480px,calc(100vw - 24px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
 dialog::backdrop{background:#0008}
+dialog.com-triagem{width:min(940px,calc(100vw - 24px))}
+.novo-corpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:start}
+@media(max-width:760px){.novo-corpo{grid-template-columns:minmax(0,1fr)}}
+.triagem{display:grid;gap:8px}
+.novo-corpo .triagem{margin:16px 20px 16px 0;padding:14px;border:1px solid var(--line);border-radius:10px;position:sticky;top:12px}
+@media(max-width:760px){.novo-corpo .triagem{margin:0 20px 16px;position:static}}
+.triagem h3{margin:0;font-size:16px;color:var(--teal)}
+.tg-dica{margin:0;font-size:12px;color:var(--mut)}
+#triagemNovo,.tg-lista{display:grid;gap:6px}
+.tg-q{border:1px solid var(--line);border-radius:8px;padding:6px 10px 8px;margin:0;min-width:0}
+.tg-q legend{font-size:13px;font-weight:600;padding:0 4px}
+.tg-ops{display:flex;flex-wrap:wrap;gap:6px}
+.tg-op{display:inline-flex!important;align-items:center;gap:0!important;font-weight:600;cursor:pointer}
+.tg-op input{position:absolute;opacity:0;width:1px;height:1px;min-height:0!important}
+.tg-op span{display:inline-block;min-height:34px;line-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:99px;font-size:13px}
+.tg-op input:focus-visible+span{outline:2px solid var(--teal);outline-offset:2px}
+.tg-op input:checked+span{background:var(--teal);border-color:var(--teal);color:#fff}
+.tg-q.tg-alerta{border-color:#d97706;background:#fff7e6}
+html.escuro .tg-q.tg-alerta{background:#3a2a0e}
+.tg-q.tg-alerta .tg-op input:checked+span{background:#b45309;border-color:#b45309;color:#fff}
+html.escuro .tg-op input:checked+span{color:#04181c}html.escuro .tg-q.tg-alerta .tg-op input:checked+span{color:#fff}
+.tg-qual{display:grid;gap:4px;margin-top:6px;font-size:13px!important}
+.tg-qual[hidden]{display:none}
+.tg-qual input{min-height:36px;font-size:15px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-weight:400}
+.tg-ver{border-top:1px solid var(--line);padding-top:10px}
 .dh{background:var(--teal);color:#fff;padding:16px 20px}
 .dh h2{margin:0;font-size:22px;line-height:1.1}
 .dh p{margin:4px 0 0;opacity:.9;font-size:14px}
@@ -345,6 +370,7 @@ body.travado>header,body.travado>main{visibility:hidden}
 <script src="js/auth.js?v=2"></script>
 <script src="js/auth-supabase.js?v=2"></script>
 <script src="js/anexos.js?v=2"></script>
+<script src="js/triagem.js?v=1"></script>
 <script src="js/copiar.js?v=1"></script>
 <script src="js/whatsapp.js?v=2"></script>
 <script src="js/impressao.js?v=4"></script>
