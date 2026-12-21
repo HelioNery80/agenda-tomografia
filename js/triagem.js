@@ -1,6 +1,6 @@
 /* Triagem (checklist) do paciente: quadro lateral no "Novo agendamento" e
    editável nos detalhes do agendamento. Grava em slots/{chave}.triagem:
-   { alergiaContraste, diabetes, metformina, gravidez, renal65, creatinina, creatininaData, alergiaAlimentar, contrastadoAntes, oncologico,
+   { alergiaContraste, diabetes, metformina, gravidez, irc, renal65, creatinina, creatininaData, alergiaAlimentar, contrastadoAntes, oncologico,
      hipertensao, controlado, controladoQual, guia } — valores 'sim' | 'nao' | ... | '' */
 (function () {
   const App = window.App;
@@ -15,6 +15,7 @@
     { c: 'diabetes', t: 'É diabético?', ops: SN, alerta: ['sim'] },
     { c: 'metformina', t: 'Faz uso de metformina?', ops: SN, alerta: ['sim'] },
     { c: 'gravidez', t: 'Há possível suspeita de gravidez?', ops: SN, alerta: ['sim'] },
+    { c: 'irc', t: 'É insuficiente renal crônico? Faz diálise?', ops: [['nao', 'Não'], ['sem_dialise', 'Sim, sem diálise'], ['dialise', 'Sim, faz diálise']], alerta: ['sem_dialise', 'dialise'] },
     { c: 'renal65', t: 'Tem problema renal ou mais de 65 anos?', ops: SN, alerta: ['sim'] },
     { c: 'creatinina', t: 'Tem exame de creatinina atual (até 3 meses)?', ops: SN, qual: 'creatininaData', qualRot: 'Data do exame', qualTipo: 'date',
       nota: 'Orientação: paciente com problema renal ou acima de 65 anos deve trazer creatinina de até 3 meses.' },
@@ -82,7 +83,8 @@
       const fsC = box.querySelector('fieldset[data-c="creatinina"]'), fsR = box.querySelector('fieldset[data-c="renal65"]');
       if (fsC) {
         const rC = fsC.querySelector('input:checked'), vC = rC ? rC.value : '';
-        const risco = !!(fsR && fsR.querySelector('input[value="sim"]:checked'));
+        const fsI = box.querySelector('fieldset[data-c="irc"]');
+        const risco = !!((fsR && fsR.querySelector('input[value="sim"]:checked')) || (fsI && fsI.querySelector('input:checked:not([value="nao"])')));
         const dt = fsC.querySelector('[data-qual]'), av = fsC.querySelector('.tg-aviso');
         let msg = '';
         if (vC === 'sim' && dt && creatVelha(dt.value)) msg = 'Exame com mais de 3 meses: pedir uma creatinina nova.';
