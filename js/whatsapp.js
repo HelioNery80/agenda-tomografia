@@ -6,7 +6,7 @@
   if (!App) return;
 
   const LOCAL = 'Alpha Ribimagem – Tomografia 24 Horas Unimed';
-  const ENDERECO = 'Av. Independência, 4000';
+  const ENDERECO = 'Av. Independência, 4000 – Ribeirão Preto/SP';
 
   const $ = id => document.getElementById(id);
   let chaveAtual = null;
