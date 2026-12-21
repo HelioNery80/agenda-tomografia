@@ -73,7 +73,7 @@ if (window.AGENDA_SUPABASE) {
   }
 
   // ---------- tela de login ----------
-  let resolver = null, falhas = 0, travadoAte = 0, modo = 'login';
+  let resolver = null, falhas = 0, travadoAte = 0, modo = 'login', pendente = null;
   const campo = (rot, id, tipo, extra) => `<label>${rot}<input id="${id}" type="${tipo}" ${extra || ''}></label>`;
 
   function mostrar(m, texto) {
@@ -88,6 +88,13 @@ if (window.AGENDA_SUPABASE) {
         campo('Senha', 'lgSenha', 'password', 'autocomplete="current-password"');
       $('lgBtn').textContent = 'Entrar'; $('lgBtn').hidden = false;
       setTimeout(() => $('lgUser')?.focus(), 50);
+    } else if (m === 'trocar') {
+      $('lgTitulo').textContent = 'Crie sua nova senha';
+      $('lgTexto').textContent = 'Primeiro acesso: por segurança, troque a senha inicial que o administrador passou para você.';
+      $('lgCampos').innerHTML = campo('Nova senha (mínimo 8 caracteres)', 'lgSenha', 'password', 'autocomplete="new-password"') +
+        campo('Repita a nova senha', 'lgSenha2', 'password', 'autocomplete="new-password"');
+      $('lgBtn').textContent = 'Salvar nova senha'; $('lgBtn').hidden = false;
+      setTimeout(() => $('lgSenha')?.focus(), 50);
     } else {
       $('lgTitulo').textContent = 'Criar administrador';
       $('lgTexto').textContent = 'Primeiro acesso: crie o usuário administrador. Com ele você cadastra os outros usuários e escolhe o que cada um pode fazer.';
@@ -117,9 +124,29 @@ if (window.AGENDA_SUPABASE) {
         }
         const p = await carregarPerfil();
         if (!p || p.ativo === false) { await App.sb.auth.signOut(); err.textContent = 'Este usuário está desativado ou sem acesso. Fale com o administrador.'; return; }
-        falhas = 0; entrar(p); resolver && resolver();
+        falhas = 0;
+        if (p.trocar_senha) { pendente = { p, atual: senha }; mostrar('trocar'); return; }
+        entrar(p); resolver && resolver();
       } catch (e) { err.textContent = 'Não foi possível verificar agora. Tente de novo.'; }
-      finally { btn.disabled = false; btn.textContent = 'Entrar'; }
+      finally { btn.disabled = false; if (modo === 'login') btn.textContent = 'Entrar'; }
+    } else if (modo === 'trocar') {
+      const s1 = $('lgSenha').value, s2 = $('lgSenha2').value;
+      if (!pendente) { mostrar('login'); return; }
+      if (!senhaOk(s1)) { err.textContent = 'A nova senha precisa de pelo menos 8 caracteres.'; return; }
+      if (s1 !== s2) { err.textContent = 'As senhas não conferem.'; return; }
+      if (pendente.atual && s1 === pendente.atual) { err.textContent = 'A nova senha precisa ser diferente da senha inicial.'; return; }
+      btn.disabled = true; btn.textContent = 'Salvando…';
+      try {
+        const up = await App.sb.auth.updateUser({ password: s1 });
+        if (up.error) throw up.error;
+        const r = await App.sb.rpc('senha_trocada');
+        if (r.error) throw r.error;
+        const p = Object.assign({}, pendente.p, { trocar_senha: false });
+        pendente = null;
+        App.util.toast('Senha alterada. Bem-vindo(a)!');
+        entrar(p); resolver && resolver();
+      } catch (e) { err.textContent = msgErro(e); }
+      finally { btn.disabled = false; btn.textContent = 'Salvar nova senha'; }
     } else {
       const nome = $('lgNome').value.trim(), login = limpaLogin($('lgUser').value), s1 = $('lgSenha').value, s2 = $('lgSenha2').value;
       if (!nome) { err.textContent = 'Informe seu nome.'; return; }
@@ -146,7 +173,10 @@ if (window.AGENDA_SUPABASE) {
       const { data } = await App.sb.auth.getSession();
       if (data && data.session) {
         const p = await carregarPerfil();
-        if (p && p.ativo !== false) { entrar(p); res(); return; }
+        if (p && p.ativo !== false) {
+          if (p.trocar_senha) { pendente = { p, atual: null }; mostrar('trocar'); return; }
+          entrar(p); res(); return;
+        }
         await App.sb.auth.signOut();
       }
     } catch (e) {}

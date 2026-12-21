@@ -142,9 +142,25 @@ window.App = {
   const operador = () => (App.sessao && App.sessao.nome) || $('operador').value.trim() || 'Sem nome';
   const pode = a => (App.pode ? App.pode(a) : true);
 
+  // Encaixes: agendamentos fora da grade (qualquer hora do expediente)
+  const INI_EXP = '08:30', FIM_EXP = '17:00';
+  function encaixesDe(d) {
+    const r = [];
+    for (const [k, v] of App.slots) if (v && v.encaixe && v.status === 'booked' && v.date === d) r.push([k, v]);
+    return r.sort((a, b) => a[1].time.localeCompare(b[1].time));
+  }
+  // Em qual horário da grade o encaixe aparece: o último que começa até a hora dele
+  const casaDe = t => { let c = App.horarios[0]; for (const h of App.horarios) if (h <= t) c = h; return c; };
+  function chipsEncaixe(d, h) {
+    return encaixesDe(d).filter(([, v]) => casaDe(v.time) === h).map(([k, v]) => {
+      const st0 = sitDe(v);
+      return `<button type="button" class="enc st-b-${st0}" data-ek="${esc(k)}" aria-label="Encaixe às ${esc(v.time)}: ${esc(v.paciente)}, ${SIT[st0]}"><b>Encaixe ${esc(v.time)}</b> ${esc(v.paciente)} · ${esc(v.exame)} <span class="st st-${st0}">${SIT[st0]}</span></button>`;
+    }).join('');
+  }
+
   // Contagem e células
   function contar(d, agora) {
-    let livres = 0, ag = 0;
+    let livres = 0, ag = encaixesDe(d).length;
     for (const h of App.horarios) {
       const st = estado(App.slots.get(chave(d, h)));
       if (st === 'ag') { ag++; continue; }
@@ -193,7 +209,7 @@ window.App = {
     for (const hr of App.horarios) {
       if (hr === '14:00') h += ALMOCO;
       h += `<div class="hr">${hr}</div>`;
-      for (const x of ds) h += celula(x.d, hr, agora);
+      for (const x of ds) h += `<div class="cw">${celula(x.d, hr, agora)}${chipsEncaixe(x.d, hr)}</div>`;
     }
     return `<div class="grade">${h}</div>`;
   }
@@ -203,7 +219,7 @@ window.App = {
     let h = '';
     for (const hr of App.horarios) {
       if (hr === '14:00') h += ALMOCO;
-      h += celula(d, hr, agora);
+      h += celula(d, hr, agora) + chipsEncaixe(d, hr);
     }
     return `<div class="lista">${h}</div>`;
   }
@@ -375,7 +391,7 @@ window.App = {
   function desenharExtras() {
     const box = $('extras');
     if (!box) return;
-    if (!atual) { box.innerHTML = ''; return; }
+    if (!atual || atual.encaixe) { box.innerHTML = ''; return; }
     const agora = new Date();
     const seguintes = App.horarios.filter(h => h > atual.h);
     const itens = seguintes.map(h => {
@@ -480,6 +496,7 @@ window.App = {
         operador: operador(), operadorLogin: (App.sessao && App.sessao.login) || '', criadoEm: Date.now()
       };
       if (alvos.length > 1) { base.grupo = a.k; base.horarios = horas; }
+      if (a.encaixe) base.encaixe = true;
       for (const f of App.extraCampos) Object.assign(base, f() || {});
       for (const key of Object.keys(base)) if (base[key] === undefined) delete base[key];
       const feitos = [], feitosEx = [], falhas = [];
@@ -730,8 +747,53 @@ window.App = {
   $('vista').addEventListener('click', e => {
     const m = e.target.closest('button.mc');
     if (m) { App.ref = parse(m.dataset.dia); App.view = 'dia'; atualizar(); return; }
+    const en = e.target.closest('button.enc');
+    if (en) { App.abrirDetalhes(en.dataset.ek); return; }
     const b = e.target.closest('button.c');
     if (b && !b.disabled) clicar(b);
+  });
+
+  // Diálogo "Encaixe": data e hora livres dentro do expediente
+  const dlgEnc = document.createElement('dialog');
+  dlgEnc.id = 'dlgEnc';
+  dlgEnc.innerHTML = `<form method="dialog" id="fEnc">
+    <div class="dh"><h2>Novo encaixe</h2><p>Agendamento extra em qualquer horário entre ${INI_EXP} e ${FIM_EXP}, mesmo que o horário da grade já esteja ocupado.</p></div>
+    <div class="db">
+      <label>Data <input type="date" id="encData" required></label>
+      <label>Horário <input type="time" id="encHora" min="${INI_EXP}" max="${FIM_EXP}" step="60" required></label>
+      <p class="err" id="encErro"></p>
+    </div>
+    <div class="acoes"><button type="button" class="btn" id="encCancelar">Cancelar</button><button type="submit" class="btn pri">Continuar</button></div>
+  </form>`;
+  document.body.append(dlgEnc);
+  $('encCancelar').addEventListener('click', () => dlgEnc.close());
+  $('btnEncaixe').addEventListener('click', () => {
+    if (!pode('agendar')) { toast('Seu usuário pode consultar a agenda, mas não agendar.'); return; }
+    $('encData').value = ymd(App.ref);
+    $('encHora').value = '';
+    $('encErro').textContent = '';
+    dlgEnc.showModal();
+    $('encHora').focus();
+  });
+  $('fEnc').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const d = $('encData').value, h = $('encHora').value, err = $('encErro');
+    err.textContent = '';
+    if (!d || !h) { err.textContent = 'Informe a data e o horário.'; return; }
+    const dia = parse(d).getDay();
+    if (dia === 0 || dia === 6) { err.textContent = 'Encaixes só em dias úteis.'; return; }
+    if (h < INI_EXP || h > FIM_EXP) { err.textContent = `O horário precisa estar entre ${INI_EXP} e ${FIM_EXP}.`; return; }
+    const bq = App.isBloqueado(d, null);
+    if (bq) { err.textContent = 'Este dia está bloqueado: ' + bq + '.'; return; }
+    if (ehPassado(d, h, new Date())) { err.textContent = 'Este horário já passou.'; return; }
+    if (!App.db) { err.textContent = 'A agenda não está conectada.'; return; }
+    dlgEnc.close();
+    const k = d + '_' + h.replace(':', '') + '_e' + Date.now().toString(36);
+    extras.clear();
+    abrirNovo(k, d, h, Date.now() + HOLD);
+    atual.encaixe = true;
+    desenharExtras();
+    $('novoQuando').textContent = 'Encaixe — ' + quandoTxt(d, h);
   });
 
   addEventListener('pagehide', () => { if (atual || extras.size) soltar(); });

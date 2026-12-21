@@ -11,8 +11,10 @@ create table if not exists public.perfis (
   crm text not null default '',
   ativo boolean not null default true,
   criado_em timestamptz not null default now(),
-  criado_por text not null default ''
+  criado_por text not null default '',
+  trocar_senha boolean not null default false
 );
+alter table public.perfis add column if not exists trocar_senha boolean not null default false;
 
 create table if not exists public.docs (
   path text primary key,
@@ -112,8 +114,8 @@ create or replace function public.admin_criar_perfil(p_user uuid, p_login text, 
 language plpgsql security definer set search_path = public as $$
 begin
   if public.papel_atual() is distinct from 'admin' then raise exception 'apenas administradores'; end if;
-  insert into public.perfis (user_id, login, nome, papel, crm, criado_por)
-  values (p_user, lower(p_login), p_nome, p_papel, coalesce(p_crm, ''), (select login from public.perfis where user_id = auth.uid()));
+  insert into public.perfis (user_id, login, nome, papel, crm, criado_por, trocar_senha)
+  values (p_user, lower(p_login), p_nome, p_papel, coalesce(p_crm, ''), (select login from public.perfis where user_id = auth.uid()), true);
 end $$;
 
 create or replace function public.admin_atualizar_perfil(p_user uuid, p_papel text, p_ativo boolean) returns void
@@ -130,7 +132,15 @@ begin
   if public.papel_atual() is distinct from 'admin' and p_user <> auth.uid() then raise exception 'apenas administradores'; end if;
   if length(p_senha) < 8 then raise exception 'senha curta'; end if;
   update auth.users set encrypted_password = extensions.crypt(p_senha, extensions.gen_salt('bf')), updated_at = now() where id = p_user;
+  update public.perfis set trocar_senha = (p_user <> auth.uid()) where user_id = p_user;
 end $$;
+
+-- O próprio usuário avisa que já trocou a senha inicial
+create or replace function public.senha_trocada() returns void
+language sql security definer set search_path = public as $$
+  update public.perfis set trocar_senha = false where user_id = auth.uid()
+$$;
+grant execute on function public.senha_trocada() to authenticated;
 
 create or replace function public.admin_excluir(p_user uuid) returns void
 language plpgsql security definer set search_path = public as $$

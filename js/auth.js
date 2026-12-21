@@ -34,6 +34,16 @@ if (!window.AGENDA_SUPABASE) {
   const loginOk = s => /^[a-z0-9][a-z0-9._-]{1,31}$/.test(s);
   const senhaOk = s => String(s || '').length >= 8;
   const refUsuario = login => App.db.collection('usuarios').doc(login);
+  // Senha trocada pelo próprio usuário fica em "senhas/<login>" (o usuário não grava em "usuarios")
+  const refSenha = login => App.db.collection('senhas').doc(login);
+  async function credencial(u) {
+    let p = null;
+    try { const d = await refSenha(u.login).get(); p = d.exists ? d.data() : null; } catch (e) {}
+    const propria = p && p.hash && (p.em || 0) > (u.senhaDefinidaEm || 0);
+    const c = propria ? p : u;
+    return { salt: c.salt, hash: c.hash, iter: c.iter || ITER, ver: c.ver, trocar: !!u.trocarSenha && !propria };
+  }
+  let pendenteTroca = null;
   const msgErro = e => e && e.code === 'invalid_argument'
     ? 'Sem permissão para gravar usuários. Quem cria usuários precisa também ser dono ou Editor desta agenda no claude.ai.'
     : 'Não foi possível salvar. Tente de novo.';
@@ -101,6 +111,14 @@ if (!window.AGENDA_SUPABASE) {
       $('lgBtn').textContent = 'Entrar';
       $('lgBtn').hidden = false;
       setTimeout(() => $('lgUser')?.focus(), 50);
+    } else if (m === 'trocar') {
+      $('lgTitulo').textContent = 'Crie sua nova senha';
+      $('lgTexto').textContent = 'Primeiro acesso: por segurança, troque a senha inicial que o administrador passou para você.';
+      $('lgCampos').innerHTML = campo('Nova senha (mínimo 8 caracteres)', 'lgSenha', 'password', 'autocomplete="new-password"') +
+        campo('Repita a nova senha', 'lgSenha2', 'password', 'autocomplete="new-password"');
+      $('lgBtn').textContent = 'Salvar nova senha';
+      $('lgBtn').hidden = false;
+      setTimeout(() => $('lgSenha')?.focus(), 50);
     } else if (m === 'setup') {
       $('lgTitulo').textContent = 'Criar administrador';
       $('lgTexto').textContent = texto || 'Crie o seu usuário de administrador. Com ele você cadastra os outros usuários e escolhe o que cada um pode fazer.';
@@ -136,7 +154,8 @@ if (!window.AGENDA_SUPABASE) {
       try {
         const s = await refUsuario(loginOk(login) ? login : 'x-invalido').get();
         const u = s.exists ? s.data() : null;
-        const ok = u && u.ativo !== false && u.hash && iguais(await derivar(senha, u.salt, u.iter || ITER), u.hash);
+        const cr = u ? await credencial(u) : null;
+        const ok = u && u.ativo !== false && cr.hash && iguais(await derivar(senha, cr.salt, cr.iter), cr.hash);
         if (!ok) {
           falhas++;
           if (falhas >= 5) { travadoAte = Date.now() + 30000; falhas = 0; }
@@ -145,12 +164,33 @@ if (!window.AGENDA_SUPABASE) {
           return;
         }
         falhas = 0;
-        entrar(u);
+        if (cr.trocar) { pendenteTroca = { u, atual: senha }; mostrar('trocar'); return; }
+        entrar(Object.assign({}, u, { ver: cr.ver }));
         resolver && resolver();
       } catch (e) {
         err.textContent = 'Não foi possível verificar agora. Tente de novo.';
       } finally {
-        btn.disabled = false; btn.textContent = 'Entrar';
+        btn.disabled = false; if (modo === 'login') btn.textContent = 'Entrar';
+      }
+    } else if (modo === 'trocar') {
+      const s1 = $('lgSenha').value, s2 = $('lgSenha2').value;
+      if (!pendenteTroca) { mostrar('login'); return; }
+      if (!senhaOk(s1)) { err.textContent = 'A nova senha precisa de pelo menos 8 caracteres.'; return; }
+      if (s1 !== s2) { err.textContent = 'As senhas não conferem.'; return; }
+      if (s1 === pendenteTroca.atual) { err.textContent = 'A nova senha precisa ser diferente da senha inicial.'; return; }
+      btn.disabled = true; btn.textContent = 'Salvando…';
+      try {
+        const h = await novoHash(s1);
+        await refSenha(pendenteTroca.u.login).set({ login: pendenteTroca.u.login, ...h, em: Date.now() });
+        const u = Object.assign({}, pendenteTroca.u, { ver: h.ver });
+        pendenteTroca = null;
+        App.util.toast('Senha alterada. Bem-vindo(a)!');
+        entrar(u);
+        resolver && resolver();
+      } catch (e) {
+        err.textContent = 'Não foi possível salvar a nova senha. Tente de novo.';
+      } finally {
+        btn.disabled = false; btn.textContent = 'Salvar nova senha';
       }
     } else if (modo === 'setup') {
       const nome = $('lgNome').value.trim(), login = limpaLogin($('lgUser').value), s1 = $('lgSenha').value, s2 = $('lgSenha2').value;
@@ -182,7 +222,8 @@ if (!window.AGENDA_SUPABASE) {
       try {
         const d = await refUsuario(s.login).get();
         const u = d.exists ? d.data() : null;
-        if (u && u.ativo !== false && u.ver === s.ver) { entrar(u); res(); return; }
+        const cr = u ? await credencial(u) : null;
+        if (u && u.ativo !== false && !cr.trocar && cr.ver === s.ver) { entrar(Object.assign({}, u, { ver: cr.ver })); res(); return; }
       } catch (e) {}
       apagarSessao();
     }
@@ -288,7 +329,7 @@ if (!window.AGENDA_SUPABASE) {
     try {
       const ref = refUsuario(login);
       if ((await ref.get()).exists) { err.textContent = 'Já existe um usuário "' + login + '".'; return; }
-      await ref.set({ login, nome, papel, crm, ativo: true, criadoEm: Date.now(), criadoPor: App.sessao.login, ...(await novoHash(senha)) });
+      await ref.set({ login, nome, papel, crm, ativo: true, criadoEm: Date.now(), criadoPor: App.sessao.login, trocarSenha: true, senhaDefinidaEm: Date.now(), ...(await novoHash(senha)) });
       $('fUsuario').reset(); $('uPapel').value = 'recepcao'; $('uPapelDesc').textContent = PAPEIS.recepcao.desc;
       App.util.toast('Usuário ' + login + ' criado. Passe a senha inicial para a pessoa.');
     } catch (e) { err.textContent = msgErro(e); }
@@ -336,7 +377,7 @@ if (!window.AGENDA_SUPABASE) {
         if (!senhaOk(i.value)) { err.textContent = 'A senha precisa de pelo menos 8 caracteres.'; return; }
         ok.disabled = true;
         try {
-          await refUsuario(login).update(await novoHash(i.value));
+          await refUsuario(login).update(Object.assign(await novoHash(i.value), { senhaDefinidaEm: Date.now(), trocarSenha: App.sessao.login !== login }));
           App.util.toast('Senha de ' + login + ' alterada.' + (App.sessao.login === login ? ' Use a nova senha no próximo login.' : ''));
           if (App.sessao.login === login) { const s = await refUsuario(login).get(); App.sessao.ver = s.data().ver; gravarSessao(App.sessao); }
           desenharLista();
