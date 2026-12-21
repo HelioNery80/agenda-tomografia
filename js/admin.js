@@ -374,7 +374,7 @@
       if (!rel || !window.jspdf || !App.downloads) { mostraMsg(errR, 'Download indisponível nesta visualização.'); return; }
       const c = calcRel();
       const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Relatório da agenda de tomografia', 14, 18);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text('Relatório — Agenda de Tomografia Computadorizada 24 Horas Unimed', 14, 18);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.text(`Período: ${brData(rel.de)} a ${brData(rel.ate)}`, 14, 25);
       doc.autoTable({ startY: 31, head: [['Feitos', ...SITL.map((s) => SITP[s]), 'Cancelados']],
         body: [[c.feitos, ...SITL.map((s) => c.tot[s]), c.canc]], headStyles: { fillColor: [11, 93, 99] }, styles: { fontSize: 10 } });

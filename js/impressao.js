@@ -134,7 +134,7 @@
       } catch (e) {}
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(16);
-      doc.text('Agenda de tomografia', 14, 18);
+      doc.text('Agenda de Tomografia Computadorizada 24 Horas Unimed', 14, 18);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(11);
       doc.text(per.titulo, 14, 25);
