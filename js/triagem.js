@@ -1,6 +1,6 @@
 /* Triagem (checklist) do paciente: quadro lateral no "Novo agendamento" e
    editável nos detalhes do agendamento. Grava em slots/{chave}.triagem:
-   { alergiaContraste, diabetes, metformina, gravidez, alergiaAlimentar, contrastadoAntes, oncologico,
+   { alergiaContraste, diabetes, metformina, gravidez, renal65, creatinina, creatininaData, alergiaAlimentar, contrastadoAntes, oncologico,
      hipertensao, controlado, controladoQual, guia } — valores 'sim' | 'nao' | ... | '' */
 (function () {
   const App = window.App;
@@ -15,6 +15,9 @@
     { c: 'diabetes', t: 'É diabético?', ops: SN, alerta: ['sim'] },
     { c: 'metformina', t: 'Faz uso de metformina?', ops: SN, alerta: ['sim'] },
     { c: 'gravidez', t: 'Há possível suspeita de gravidez?', ops: SN, alerta: ['sim'] },
+    { c: 'renal65', t: 'Tem problema renal ou mais de 65 anos?', ops: SN, alerta: ['sim'] },
+    { c: 'creatinina', t: 'Tem exame de creatinina atual (até 3 meses)?', ops: SN, qual: 'creatininaData', qualRot: 'Data do exame', qualTipo: 'date',
+      nota: 'Orientação: paciente com problema renal ou acima de 65 anos deve trazer creatinina de até 3 meses.' },
     { c: 'alergiaAlimentar', t: 'Tem alergia a algum alimento ou a frutos do mar?', ops: SN, alerta: ['sim'] },
     { c: 'contrastadoAntes', t: 'Já realizou algum exame contrastado?', ops: SN },
     { c: 'oncologico', t: 'É exame oncológico?', ops: SN },
@@ -33,14 +36,27 @@
     for (const p of PERGUNTAS) {
       const v = t && t[p.c];
       o[p.c] = p.ops.some(([x]) => x === v) ? v : '';
-      if (p.qual) o[p.qual] = o[p.c] === 'sim' ? String((t && t[p.qual]) || '').trim().slice(0, 120) : '';
+      if (p.qual) {
+        let x = o[p.c] === 'sim' ? String((t && t[p.qual]) || '').trim().slice(0, 120) : '';
+        if (p.qualTipo === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(x)) x = '';
+        o[p.qual] = x;
+      }
     }
     return o;
   };
   const rotulo = (p, v) => (p.ops.find(([x]) => x === v) || [, ''])[1];
+  const brData = x => x ? x.split('-').reverse().join('/') : '';
+  const extraTxt = (p, t) => p.qual && t[p.qual] ? ' (' + (p.qualTipo === 'date' ? brData(t[p.qual]) : t[p.qual]) + ')' : '';
+  // Creatinina com mais de 3 meses na data de hoje
+  const creatVelha = d => {
+    if (!d) return false;
+    const lim = new Date(); lim.setHours(0, 0, 0, 0); lim.setMonth(lim.getMonth() - 3);
+    const [a, m, dd] = d.split('-').map(Number);
+    return new Date(a, m - 1, dd) < lim;
+  };
   App.triagemTexto = t => {
     if (!t) return '';
-    return PERGUNTAS.filter(p => t[p.c]).map(p => p.t.replace(/\?$/, '') + ': ' + rotulo(p, t[p.c]) + (p.qual && t[p.qual] ? ' (' + t[p.qual] + ')' : '')).join('; ');
+    return PERGUNTAS.filter(p => t[p.c]).map(p => p.t.replace(/\?$/, '') + ': ' + rotulo(p, t[p.c]) + extraTxt(p, t)).join('; ');
   };
 
   // Desenha o checklist dentro de "box"; nome único por caixa para os rádios
@@ -49,8 +65,9 @@
     const v = limpa(valores), id = 'tg' + (++seq);
     box.innerHTML = PERGUNTAS.map(p => {
       const opts = p.ops.map(([x, r]) => `<label class="tg-op"><input type="radio" name="${id}_${p.c}" value="${x}"${v[p.c] === x ? ' checked' : ''}${editavel ? '' : ' disabled'}><span>${r}</span></label>`).join('');
-      const qual = p.qual ? `<label class="tg-qual"${v[p.c] === 'sim' ? '' : ' hidden'}>Qual?<input type="text" data-qual="${p.qual}" maxlength="120" autocomplete="off" value="${esc(v[p.qual])}"${editavel ? '' : ' readonly'}></label>` : '';
-      return `<fieldset class="tg-q" data-c="${p.c}"><legend>${esc(p.t)}</legend><div class="tg-ops">${opts}</div>${qual}</fieldset>`;
+      const qual = p.qual ? `<label class="tg-qual"${v[p.c] === 'sim' ? '' : ' hidden'}>${esc(p.qualRot || 'Qual?')}<input type="${p.qualTipo || 'text'}" data-qual="${p.qual}" maxlength="120" autocomplete="off" value="${esc(v[p.qual])}"${editavel ? '' : ' readonly'}></label>` : '';
+      const nota = p.nota ? `<small class="tg-nota">${esc(p.nota)}</small>` : '';
+      return `<fieldset class="tg-q" data-c="${p.c}"><legend>${esc(p.t)}</legend>${nota}<div class="tg-ops">${opts}</div>${qual}<small class="tg-aviso" hidden></small></fieldset>`;
     }).join('');
     const marcar = () => {
       for (const p of PERGUNTAS) {
@@ -60,6 +77,19 @@
         fs.classList.toggle('tg-ok', !!val && !(p.alerta && p.alerta.includes(val)));
         const q = fs.querySelector('.tg-qual');
         if (q) q.hidden = val !== 'sim';
+      }
+      // Creatinina: exigida para problema renal / acima de 65 anos e precisa ter até 3 meses
+      const fsC = box.querySelector('fieldset[data-c="creatinina"]'), fsR = box.querySelector('fieldset[data-c="renal65"]');
+      if (fsC) {
+        const rC = fsC.querySelector('input:checked'), vC = rC ? rC.value : '';
+        const risco = !!(fsR && fsR.querySelector('input[value="sim"]:checked'));
+        const dt = fsC.querySelector('[data-qual]'), av = fsC.querySelector('.tg-aviso');
+        let msg = '';
+        if (vC === 'sim' && dt && creatVelha(dt.value)) msg = 'Exame com mais de 3 meses: pedir uma creatinina nova.';
+        else if (risco && vC !== 'sim') msg = 'Paciente com problema renal ou acima de 65 anos: precisa de creatinina de até 3 meses.';
+        av.textContent = msg; av.hidden = !msg;
+        if (msg) { fsC.classList.add('tg-alerta'); fsC.classList.remove('tg-ok'); }
+        else if (vC === 'nao') { fsC.classList.remove('tg-alerta'); fsC.classList.add('tg-ok'); }
       }
     };
     marcar();
@@ -139,8 +169,8 @@
         if (!s.exists || s.data().status !== 'booked') { msg.textContent = 'Este agendamento não existe mais.'; return; }
         const d0 = s.data(), antes = limpa(d0.triagem), campos = [];
         for (const q of PERGUNTAS) {
-          const a = rotulo(q, antes[q.c]) + (q.qual && antes[q.qual] ? ' (' + antes[q.qual] + ')' : '');
-          const b = rotulo(q, novo[q.c]) + (q.qual && novo[q.qual] ? ' (' + novo[q.qual] + ')' : '');
+          const a = rotulo(q, antes[q.c]) + extraTxt(q, antes);
+          const b = rotulo(q, novo[q.c]) + extraTxt(q, novo);
           if (a !== b) campos.push({ campo: 'triagem.' + q.c, rotulo: 'Triagem — ' + q.t, de: a, para: b });
         }
         if (!campos.length) { msg.textContent = 'Nada mudou.'; return; }

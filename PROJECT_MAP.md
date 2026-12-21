@@ -22,7 +22,7 @@ agenda-tc/
 ```
 
 ## Dados (db)
-- `slots/{AAAA-MM-DD_HHMM}`: `{date, time, status:'hold'|'booked', holdBy, holdUntil, operador, operadorLogin, paciente, exame, solicitante, executor, telefone, obs, criadoEm, anexos:[{id,nome,tipo,tam}], situacao, transfUnimed, triagem:{alergiaContraste,diabetes,metformina,gravidez,alergiaAlimentar,contrastadoAntes,oncologico,hipertensao,controlado,controladoQual,guia}, triagemPor, triagemEm}`
+- `slots/{AAAA-MM-DD_HHMM}`: `{date, time, status:'hold'|'booked', holdBy, holdUntil, operador, operadorLogin, paciente, exame, solicitante, executor, telefone, obs, criadoEm, anexos:[{id,nome,tipo,tam}], situacao, transfUnimed, triagem:{alergiaContraste,diabetes,metformina,gravidez,renal65,creatinina,creatininaData,alergiaAlimentar,contrastadoAntes,oncologico,hipertensao,controlado,controladoQual,guia}, triagemPor, triagemEm}`
 - `usuarios/{login}`: `{login, nome, papel:'admin'|'recepcao'|'medico'|'tecnico'|'consulta', crm, ativo, salt, hash, iter, ver}` — só dono/Editor da plataforma grava
 - `cancelamentos/{chave_horario}_{ms}`: cópia do agendamento cancelado + `canceladoPor`, `canceladoEm` (para relatórios)
 - `bloqueios/{AAAA-MM-DD}` (dia inteiro) ou `bloqueios/{AAAA-MM-DD_HHMM}` (um horário): `{date, time|null, motivo, por}` — só admin escreve
